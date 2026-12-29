@@ -51,7 +51,7 @@ kubectl get nodes
 kubectl -n oficina get statefulset,svc,secret
 ```
 
-Em seguida publique a aplicação com `kubectl apply -k ../k8s` (veja o [README principal](../README.md#33-deploy-no-kubernetes)).
+Em seguida publique a aplicação com `kubectl apply -k ../k8s` (veja o [README principal](../README.md#com-kubernetes)).
 
 ## Visualizar o cluster (Headlamp)
 
