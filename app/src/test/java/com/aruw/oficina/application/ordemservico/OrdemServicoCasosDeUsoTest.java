@@ -303,12 +303,30 @@ class OrdemServicoCasosDeUsoTest {
             conducao.iniciarDiagnostico(aguardando);
             conducao.gerarOrcamento(aguardando);
 
-            assertThat(consulta.listarFilaDeAtendimento(null)).extracting(OrdemServicoResumo::id)
+            assertThat(consulta.listarFilaDeAtendimento(null, 1, 20).itens()).extracting(OrdemServicoResumo::id)
                     .containsExactly(emExecucao, aguardando, emDiagnostico, recebidaAntiga, recebidaNova);
-            assertThat(consulta.listarFilaDeAtendimento(StatusOrdemServico.RECEBIDA)).extracting(OrdemServicoResumo::id)
+            assertThat(consulta.listarFilaDeAtendimento(StatusOrdemServico.RECEBIDA, 1, 20).itens())
+                    .extracting(OrdemServicoResumo::id)
                     .containsExactly(recebidaAntiga, recebidaNova);
-            assertThat(consulta.listarFilaDeAtendimento(StatusOrdemServico.FINALIZADA)).isEmpty();
+            assertThat(consulta.listarFilaDeAtendimento(StatusOrdemServico.FINALIZADA, 1, 20).itens()).isEmpty();
             assertThat(repo.ordens.findById(finalizada)).isPresent();
+        }
+
+        @Test
+        void filaDeAtendimentoEDivididaEmPaginas() throws InterruptedException {
+            UUID primeira = abrirOs("AAA1A11");
+            UUID segunda = abrirOs("BBB1B11");
+            UUID terceira = abrirOs("CCC1C11");
+
+            var pagina1 = consulta.listarFilaDeAtendimento(null, 1, 2);
+            var pagina2 = consulta.listarFilaDeAtendimento(null, 2, 2);
+
+            assertThat(pagina1.itens()).extracting(OrdemServicoResumo::id).containsExactly(primeira, segunda);
+            assertThat(pagina2.itens()).extracting(OrdemServicoResumo::id).containsExactly(terceira);
+            assertThat(pagina1.totalItens()).isEqualTo(3);
+            assertThat(pagina1.totalPaginas()).isEqualTo(2);
+            assertThat(consulta.listarFilaDeAtendimento(null, 3, 2).itens()).isEmpty();
+            assertThat(consulta.listarFilaDeAtendimento(StatusOrdemServico.ENTREGUE, 1, 2).totalPaginas()).isZero();
         }
 
         private UUID abrirOs(String placa) throws InterruptedException {

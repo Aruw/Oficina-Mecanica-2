@@ -235,7 +235,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add app/pom.xml
-          git commit -m "chore: prepara a próxima versão de desenvolvimento $PROXIMA"
+          # [skip ci]: sem ele, o PR aberto pelo bot cria uma execução do 🚀 CI/CD que exige aprovação manual e falha no merge.
+          git commit -m "chore: prepara a próxima versão de desenvolvimento $PROXIMA [skip ci]"
           git push --force origin "$BRANCH"
           {
             echo "base=$BASE"
@@ -287,16 +288,20 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
         run: |
           PR="${{ steps.pr.outputs.url }}"
+          # Mensagem explícita: o [skip ci] do commit do PR não pode ir para a develop, senão o PR develop → main ficaria sem CI.
+          MERGE=(gh pr merge "$PR" --squash --delete-branch
+            --subject "chore: próxima versão $PROXIMA (#${PR##*/})"
+            --body "Atualiza o pom após a release v$VERSAO.")
           # O GitHub leva alguns segundos para reconhecer o check "Cobertura" recém-concluído; tenta por até 3 minutos.
           for tentativa in $(seq 1 18); do
-            if gh pr merge "$PR" --squash --delete-branch; then
+            if "${MERGE[@]}"; then
               echo "PR mergeado na develop (tentativa $tentativa)." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             echo "Merge ainda não permitido (tentativa $tentativa/18); nova tentativa em 10s..."
             sleep 10
           done
-          if gh pr merge "$PR" --squash --delete-branch --auto; then
+          if "${MERGE[@]}" --auto; then
             echo "Auto-merge habilitado: o PR será mergeado assim que as regras forem atendidas." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::error::Não foi possível mergear $PR. Verifique as regras da develop (docs/processo/github.md)."

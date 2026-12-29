@@ -1,0 +1,18 @@
+processors:
+  filter/saude:
+    error_mode: ignore
+    traces:
+      span:
+        - IsMatch(attributes["url.path"], "^/actuator/")
+  # A URL das rotas do cliente leva o CPF/CNPJ (?documento=)
+  attributes/privacidade:
+    actions:
+      - key: url.query
+        action: delete
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [filter/saude, attributes/privacidade, batch]
+      exporters: [otlp_http/traces]

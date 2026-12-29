@@ -3,11 +3,10 @@ package com.aruw.oficina.application.ordemservico;
 import com.aruw.oficina.application.ordemservico.port.in.ConsultarOrdemServicoUseCase;
 import com.aruw.oficina.application.ordemservico.port.out.OrdemServicoRepository;
 import com.aruw.oficina.application.shared.CasoDeUso;
+import com.aruw.oficina.application.shared.Pagina;
 import com.aruw.oficina.application.shared.SomenteLeitura;
-import com.aruw.oficina.domain.ordemservico.OrdemServico;
 import com.aruw.oficina.domain.ordemservico.StatusOrdemServico;
 
-import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -39,15 +38,12 @@ public class ConsultaOrdemServicoService implements ConsultarOrdemServicoUseCase
 
     @Override
     @SomenteLeitura
-    public List<OrdemServicoResumo> listarFilaDeAtendimento(StatusOrdemServico status) {
+    public Pagina<OrdemServicoResumo> listarFilaDeAtendimento(StatusOrdemServico status, int pagina, int tamanho) {
         if (status != null && !status.isEmAndamento()) {
-            return List.of();
+            return Pagina.vazia(pagina, tamanho);
         }
         Set<StatusOrdemServico> filtro = status == null ? StatusOrdemServico.emAndamento() : Set.of(status);
-        return repositorio.findByStatusIn(filtro).stream()
-                .sorted(OrdemServico.ORDEM_DE_ATENDIMENTO)
-                .map(OrdemServicoResumo::de)
-                .toList();
+        return repositorio.listarPorOrdemDeAtendimento(filtro, pagina, tamanho).converter(OrdemServicoResumo::de);
     }
 
     @Override

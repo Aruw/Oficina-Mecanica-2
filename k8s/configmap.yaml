@@ -12,4 +12,14 @@ data:
   NOTIFICACAO_EMAIL_HABILITADO: "true"
   NOTIFICACAO_REMETENTE: oficina@exemplo.com.br
   URL_PUBLICA: http://localhost:8080
-  JAVA_OPTS: -XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -XX:+UseG1GC
+  JAVA_OPTS: -XX:MaxRAMPercentage=50 -XX:+ExitOnOutOfMemoryError -XX:+UseG1GC -javaagent:/app/opentelemetry-javaagent.jar
+  OTEL_JAVAAGENT_ENABLED: "true"
+  OTEL_SERVICE_NAME: oficina-api
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://oficina-observabilidade:4318
+  OTEL_METRIC_EXPORT_INTERVAL: "15000"
+  OTEL_INSTRUMENTATION_METHODS_INCLUDE: >-
+    com.aruw.oficina.application.ordemservico.AbrirOrdemServicoService[abrir];
+    com.aruw.oficina.application.ordemservico.ConducaoOrdemServicoService[iniciarDiagnostico,gerarOrcamento,finalizar,entregar];
+    com.aruw.oficina.application.ordemservico.DecisaoOrcamentoService[aprovarPelaOficina,rejeitarPelaOficina,aprovarPeloCliente,rejeitarPeloCliente,registrarDecisaoExterna];
+    com.aruw.oficina.application.ordemservico.NotificacaoClienteService[notificarStatusAtual];
+    com.aruw.oficina.application.estoque.BaixaEstoque[baixarItensDa]

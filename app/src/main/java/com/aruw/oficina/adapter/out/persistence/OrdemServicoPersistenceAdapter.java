@@ -7,10 +7,15 @@ import com.aruw.oficina.adapter.out.persistence.entity.OrcamentoEmbeddable;
 import com.aruw.oficina.adapter.out.persistence.entity.OrdemServicoEntity;
 import com.aruw.oficina.adapter.out.persistence.jpa.OrdemServicoJpaRepository;
 import com.aruw.oficina.application.ordemservico.port.out.OrdemServicoRepository;
+import com.aruw.oficina.application.shared.Pagina;
 import com.aruw.oficina.domain.ordemservico.ItemPeca;
 import com.aruw.oficina.domain.ordemservico.ItemServico;
 import com.aruw.oficina.domain.ordemservico.OrdemServico;
 import com.aruw.oficina.domain.ordemservico.StatusOrdemServico;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Component;
 
 import java.util.Collection;
@@ -73,10 +78,22 @@ public class OrdemServicoPersistenceAdapter implements OrdemServicoRepository {
     }
 
     @Override
-    public List<OrdemServico> findByStatusIn(Collection<StatusOrdemServico> status) {
-        return jpa.findByStatusInOrderByCriadaEmAsc(status).stream()
-                .map(OrdemServicoPersistenceAdapter::paraDominio)
-                .toList();
+    public Pagina<OrdemServico> listarPorOrdemDeAtendimento(Collection<StatusOrdemServico> status, int pagina,
+                                                            int tamanho) {
+        Page<OrdemServicoEntity> resultado = jpa.findAll(porOrdemDeAtendimento(status),
+                PageRequest.of(pagina - 1, tamanho));
+        return new Pagina<>(resultado.map(OrdemServicoPersistenceAdapter::paraDominio).getContent(), pagina, tamanho,
+                resultado.getTotalElements());
+    }
+
+    private static Specification<OrdemServicoEntity> porOrdemDeAtendimento(Collection<StatusOrdemServico> status) {
+        return (os, consulta, cb) -> {
+            CriteriaBuilder.SimpleCase<StatusOrdemServico, Integer> prioridade = cb.selectCase(os.get("status"));
+            status.forEach(s -> prioridade.when(s, s.prioridade()));
+            consulta.orderBy(cb.asc(prioridade.otherwise(Integer.MAX_VALUE)), cb.asc(os.get("criadaEm")),
+                    cb.asc(os.get("id")));
+            return os.get("status").in(status);
+        };
     }
 
     @Override

@@ -8,7 +8,7 @@ pipeline do GitHub Actions. Também funciona com um cluster já existente (`cria
 
 | Recurso Terraform | Tipo | O que é |
 |---|---|---|
-| `kind_cluster.oficina` | Cluster Kubernetes (kind) | 1 nó *control-plane* + 2 *workers*, Kubernetes v1.33. Mapeia `localhost:8080 → NodePort 30080` (API), `localhost:8025 → 30025` (Mailpit) e `localhost:8090 → 30090` (Headlamp). Grava o kubeconfig em `infra/.kube/oficina.yaml` |
+| `kind_cluster.oficina` | Cluster Kubernetes (kind) | 1 nó *control-plane* + 2 *workers*, Kubernetes v1.33. Mapeia `localhost:8080 → NodePort 30080` (API), `localhost:8025 → 30025` (Mailpit), `localhost:8090 → 30090` (Headlamp) e `localhost:3000 → 30030` (Grafana). Grava o kubeconfig em `infra/.kube/oficina.yaml` |
 | `helm_release.metrics_server` | Helm chart `metrics-server` 3.12.2 (kube-system) | Fornece métricas de CPU/memória dos pods para o **Horizontal Pod Autoscaler** |
 | `helm_release.headlamp` + namespace, conta e papéis de leitura ([headlamp.tf](headlamp.tf)) | Helm chart `headlamp` 0.47.0 (namespace `headlamp`) | Interface web para visualizar o cluster, **somente leitura** e sem acesso a Secrets |
 | `kubernetes_namespace_v1.oficina` | Namespace | `oficina`, onde ficam a API e o banco |

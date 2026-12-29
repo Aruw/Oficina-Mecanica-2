@@ -238,6 +238,8 @@ jobs:
         run: |
           kustomize edit set image "oficina-api=oficina-api:${{ github.sha }}"
           kustomize edit remove resource secret.yaml
+          kustomize edit remove resource observabilidade   # Grafana só faz sentido no cluster local
+          sed -i 's/OTEL_JAVAAGENT_ENABLED: "true"/OTEL_JAVAAGENT_ENABLED: "false"/' configmap.yaml
           kubectl apply -k .
           kubectl -n "$NAMESPACE" rollout status deployment/oficina-api --timeout=300s
           kubectl -n "$NAMESPACE" rollout status deployment/oficina-mailpit --timeout=120s

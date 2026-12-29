@@ -95,8 +95,10 @@ com.aruw.oficina
 
 ### Fila de atendimento
 `ConsultaOrdemServicoService.listarFilaDeAtendimento` busca apenas status **em andamento** (o banco filtra por
-`status IN (...)` com índice `(status, criada_em)`) e ordena com `OrdemServico.ORDEM_DE_ATENDIMENTO`:
-Em execução > Aguardando aprovação > Em diagnóstico > Recebida, e as mais antigas primeiro. OS Finalizadas e Entregues
+`status IN (...)`) e já devolve a página pedida em ordem: Em execução > Aguardando aprovação > Em diagnóstico > Recebida, e
+as mais antigas primeiro. A prioridade vem do domínio (`StatusOrdemServico.prioridade()`), e o adaptador a usa para montar a
+ordenação da consulta. A página (`pagina`, a partir de 1, e `tamanho`, de 1 a 100, padrão 20) traz os totais nos cabeçalhos
+`X-Total-Count` e `X-Total-Pages`. Com 40 mil OS na fila, a resposta caiu de 3 a 5 s para cerca de 0,1 s. OS Finalizadas e Entregues
 continuam no banco (exclusão **lógica** da listagem) e seguem consultáveis por id/status.
 
 ### Webhook de aprovação
@@ -116,17 +118,23 @@ colaterais; decisão divergente → 409. O canal (`OFICINA`, `CLIENTE`, `NOTIFIC
   banco gerada pelo Terraform.
 - Contêiner não-root, `readOnlyRootFilesystem`, `capabilities: drop ALL`, `seccompProfile: RuntimeDefault`.
 
+## Observabilidade
+
+O agente Java do OpenTelemetry coleta logs, métricas e traces e os envia ao pod `oficina-observabilidade`, que reúne o
+coletor, Loki, Prometheus, Tempo e Grafana. O domínio e os casos de uso não conhecem nenhuma dessas ferramentas. Decisão e
+limites no [ADR 0004](adr/0004-observabilidade-opentelemetry-grafana.md).
+
 ## Escalabilidade e resiliência
 
 | Decisão | Motivo |
 |---|---|
 | API *stateless* (JWT, sem sessão) | Qualquer réplica atende qualquer requisição → escala horizontal |
 | HPA por CPU (70%) **e** memória (80%), 2–6 réplicas, *scale-down* com janela de 2 min | Absorve picos sem "efeito sanfona"; mínimo de 2 garante disponibilidade |
-| `requests`/`limits` + `MaxRAMPercentage=75` | Base correta para o HPA e JVM respeitando o limite do container |
+| `requests`/`limits` + `MaxRAMPercentage=50` | Base correta para o HPA e JVM respeitando o limite do container |
 | *Startup/readiness/liveness probes* + `preStop` + *graceful shutdown* | Pod só recebe tráfego quando pronto; *scale-in* e deploy não derrubam requisições |
 | *Rolling update* com `maxUnavailable: 0` | Deploy sem indisponibilidade |
 | Pool Hikari 10/réplica e `max_connections=100` | 6 réplicas × 10 conexões cabem no PostgreSQL |
-| Índice `(status, criada_em)` + `default_batch_fetch_size` | Fila de atendimento eficiente com volume alto (sem N+1) |
+| Paginação no banco + índice `(status, criada_em)` + `default_batch_fetch_size` | Fila de atendimento eficiente com volume alto (sem N+1) |
 | Notificação assíncrona após *commit* | Lentidão do SMTP não aumenta o tempo de resposta |
 | Webhook idempotente com HMAC | Parceiros externos podem reenviar notificações com segurança |
 | Lock otimista (`@Version`) | Duas réplicas não aprovam/baixam estoque da mesma OS em duplicidade |

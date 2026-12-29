@@ -15,6 +15,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -67,7 +68,7 @@ class FilaEWebhookIT extends IntegrationTestSupport {
         String finalizada = aguardandoAprovacao();
         postAdmin("/api/admin/ordens-servico/" + finalizada + "/orcamento/rejeicao", Map.of("motivo", "Caro"));
 
-        JsonNode fila = ler(getAdmin("/api/admin/ordens-servico").andExpect(status().isOk()));
+        JsonNode fila = ler(getAdmin("/api/admin/ordens-servico?tamanho=100").andExpect(status().isOk()));
         List<String> ids = new ArrayList<>();
         List<String> status = new ArrayList<>();
         fila.forEach(os -> {
@@ -82,6 +83,42 @@ class FilaEWebhookIT extends IntegrationTestSupport {
         assertThat(status).isSortedAccordingTo((a, b) -> Integer.compare(prioridade(a), prioridade(b)));
 
         getAdmin("/api/admin/ordens-servico/" + finalizada + "/status").andExpect(jsonPath("$.status").value("FINALIZADA"));
+    }
+
+    @Test
+    void filaDeAtendimentoPaginadaNaoRepeteNemPerdeOs() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            abrirOs();
+            aguardandoAprovacao();
+        }
+        List<String> filaCompleta = ids(getAdmin("/api/admin/ordens-servico?tamanho=100"));
+
+        var primeira = getAdmin("/api/admin/ordens-servico?pagina=1&tamanho=4")
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Total-Count", String.valueOf(filaCompleta.size())));
+        int paginas = Integer.parseInt(primeira.andReturn().getResponse().getHeader("X-Total-Pages"));
+        List<String> somaDasPaginas = new ArrayList<>();
+        for (int pagina = 1; pagina <= paginas; pagina++) {
+            List<String> itens = ids(getAdmin("/api/admin/ordens-servico?tamanho=4&pagina=" + pagina));
+            assertThat(itens).hasSizeBetween(1, 4);
+            somaDasPaginas.addAll(itens);
+        }
+
+        assertThat(somaDasPaginas).containsExactlyElementsOf(filaCompleta);
+        assertThat(ids(getAdmin("/api/admin/ordens-servico?tamanho=4&pagina=" + (paginas + 1)))).isEmpty();
+    }
+
+    @Test
+    void filaDeAtendimentoRecusaPaginacaoInvalida() throws Exception {
+        for (String parametro : List.of("pagina=0", "tamanho=0", "tamanho=101", "pagina=abc")) {
+            getAdmin("/api/admin/ordens-servico?" + parametro).andExpect(status().isBadRequest());
+        }
+    }
+
+    private List<String> ids(ResultActions resposta) throws Exception {
+        List<String> ids = new ArrayList<>();
+        ler(resposta).forEach(os -> ids.add(os.get("id").asText()));
+        return ids;
     }
 
     private static int prioridade(String status) {
