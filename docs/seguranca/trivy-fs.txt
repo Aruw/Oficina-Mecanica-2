@@ -1,0 +1,97 @@
+Trivy 0.57.1 - scan do repositorio (vuln, secret, misconfig) em 2026-12-29
+app/pom.xml, app/Dockerfile e infra (Terraform): nenhum apontamento MEDIUM/HIGH/CRITICAL. Segredos: nenhum.
+
+k8s/carga/job-k6.yaml (kubernetes)
+==================================
+Tests: 1 (SUCCESSES: 0, FAILURES: 1)
+Failures: 1 (MEDIUM: 1, HIGH: 0, CRITICAL: 0)
+
+AVD-KSV-0125 (MEDIUM): Container k6 in job oficina-carga (namespace: default) uses an image from an untrusted registry.
+════════════════════════════════════════
+Ensure that all containers use images only from trusted registry domains.
+
+See https://avd.aquasec.com/misconfig/ksv0125
+────────────────────────────────────────
+ k8s/carga/job-k6.yaml:23-53
+────────────────────────────────────────
+  23 ┌         - name: k6
+  24 │           image: grafana/k6:1.0.0
+  25 │           args: ["run", "/scripts/abrir-ordens-servico.js"]
+  26 │           env:
+  27 │             - name: BASE_URL
+  28 │               value: http://oficina-api
+  29 │             - name: ADMIN_USERNAME
+  30 │               valueFrom:
+  31 └                 secretKeyRef:
+  ..   
+────────────────────────────────────────
+
+
+
+k8s/configmap.yaml (kubernetes)
+===============================
+Tests: 1 (SUCCESSES: 0, FAILURES: 1)
+Failures: 1 (MEDIUM: 1, HIGH: 0, CRITICAL: 0)
+
+AVD-KSV-01010 (MEDIUM): ConfigMap 'oficina-api-config' in 'default' namespace stores sensitive contents in key(s) or value(s) '{"JWT_EXPIRATION", "NOTIFICACAO_EMAIL_HABILITADO", "NOTIFICACAO_REMETENTE", "SMTP_PORT"}'
+════════════════════════════════════════
+Storing sensitive content such as usernames and email addresses in configMaps is unsafe
+
+See https://avd.aquasec.com/misconfig/avd-ksv-01010
+────────────────────────────────────────
+
+
+
+k8s/deployment.yaml (kubernetes)
+================================
+Tests: 1 (SUCCESSES: 0, FAILURES: 1)
+Failures: 1 (MEDIUM: 1, HIGH: 0, CRITICAL: 0)
+
+AVD-KSV-0013 (MEDIUM): Container 'api' of Deployment 'oficina-api' should specify an image tag
+════════════════════════════════════════
+It is best to avoid using the ':latest' image tag when deploying containers in production. Doing so makes it hard to track which version of the image is running, and hard to roll back the version.
+
+See https://avd.aquasec.com/misconfig/ksv013
+────────────────────────────────────────
+ k8s/deployment.yaml:31-90
+────────────────────────────────────────
+  31 ┌         - name: api
+  32 │           image: oficina-api
+  33 │           imagePullPolicy: IfNotPresent
+  34 │           ports:
+  35 │             - name: http
+  36 │               containerPort: 8080
+  37 │           envFrom:
+  38 │             - configMapRef:
+  39 └                 name: oficina-api-config
+  ..   
+────────────────────────────────────────
+
+
+
+k8s/mailpit.yaml (kubernetes)
+=============================
+Tests: 1 (SUCCESSES: 0, FAILURES: 1)
+Failures: 1 (MEDIUM: 1, HIGH: 0, CRITICAL: 0)
+
+AVD-KSV-0125 (MEDIUM): Container mailpit in deployment oficina-mailpit (namespace: default) uses an image from an untrusted registry.
+════════════════════════════════════════
+Ensure that all containers use images only from trusted registry domains.
+
+See https://avd.aquasec.com/misconfig/ksv0125
+────────────────────────────────────────
+ k8s/mailpit.yaml:24-48
+────────────────────────────────────────
+  24 ┌         - name: mailpit
+  25 │           image: axllent/mailpit:v1.27
+  26 │           ports:
+  27 │             - name: smtp
+  28 │               containerPort: 1025
+  29 │             - name: ui
+  30 │               containerPort: 8025
+  31 │           env:
+  32 └             - name: MP_SMTP_DISABLE_RDNS
+  ..   
+────────────────────────────────────────
+
+

@@ -1,0 +1,19 @@
+package com.aruw.oficina.adapter.out.persistence.jpa;
+
+import com.aruw.oficina.adapter.out.persistence.entity.VeiculoEntity;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface VeiculoJpaRepository extends JpaRepository<VeiculoEntity, UUID> {
+
+    Optional<VeiculoEntity> findByPlaca(String placa);
+
+    boolean existsByPlaca(String placa);
+
+    boolean existsByClienteId(UUID clienteId);
+
+    List<VeiculoEntity> findByClienteId(UUID clienteId);
+}

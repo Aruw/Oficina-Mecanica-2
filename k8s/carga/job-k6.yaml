@@ -1,0 +1,59 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: oficina-carga
+  labels:
+    app.kubernetes.io/name: oficina-carga
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: oficina-carga
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 12345
+        runAsGroup: 12345
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: k6
+          image: grafana/k6:1.0.0
+          args: ["run", "/scripts/abrir-ordens-servico.js"]
+          env:
+            - name: BASE_URL
+              value: http://oficina-api
+            - name: ADMIN_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: oficina-api-secrets
+                  key: ADMIN_USERNAME
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: oficina-api-secrets
+                  key: ADMIN_PASSWORD
+            - name: VUS
+              value: "40"
+            - name: DURACAO
+              value: 4m
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: script
+              mountPath: /scripts
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: script
+          configMap:
+            name: oficina-carga-script
+        - name: tmp
+          emptyDir: {}

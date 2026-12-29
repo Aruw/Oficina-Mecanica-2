@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: oficina-api-config
+data:
+  DB_URL: jdbc:postgresql://oficina-db:5432/oficina
+  DB_POOL_MAX: "10"
+  DB_POOL_MIN: "2"
+  JWT_EXPIRATION: PT2H
+  SMTP_HOST: oficina-mailpit
+  SMTP_PORT: "1025"
+  NOTIFICACAO_EMAIL_HABILITADO: "true"
+  NOTIFICACAO_REMETENTE: oficina@exemplo.com.br
+  URL_PUBLICA: http://localhost:8080
+  JAVA_OPTS: -XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -XX:+UseG1GC

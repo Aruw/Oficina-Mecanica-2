@@ -1,0 +1,287 @@
+name: 🚀 CI/CD
+
+# Pipeline da Fase 2:
+#   build → testes → validação de IaC → imagem Docker → cluster Kubernetes (Terraform/kind) → banco de dados →
+#   manifestos (/k8s) → smoke test → (opcional) teste de carga para demonstrar o HPA.
+on:
+  push:
+    branches: ['**', '!chore/proxima-versao-**']   # bump de versão já validado na develop
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: 'Executar o deploy no cluster Kubernetes'
+        type: boolean
+        default: true
+      teste_carga:
+        description: 'Rodar teste de carga (k6) e mostrar o HPA escalando'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: '21'
+  TERRAFORM_VERSION: '1.12.2'
+
+jobs:
+  # ------------------------------------------------------------------------------------------------------------------
+  build-testes:
+    name: Build e testes automatizados
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Java ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Build da aplicação
+        run: mvn -B test-compile
+
+      - name: Testes (unitários, integração e arquitetura) + cobertura mínima de 80%
+        run: mvn -B verify
+
+      - name: Resumo
+        if: always()
+        run: |
+          [ -d target/surefire-reports ] || exit 0
+          cat target/surefire-reports/TEST-*.xml | grep -o '<testsuite [^>]*>' | awk '
+            { match($0,/tests="[0-9]+"/); t+=substr($0,RSTART+7,RLENGTH-8)
+              match($0,/failures="[0-9]+"/); f+=substr($0,RSTART+10,RLENGTH-11)
+              match($0,/errors="[0-9]+"/); e+=substr($0,RSTART+8,RLENGTH-9) }
+            END { printf "### ✅ Testes\n| Testes | Falhas | Erros |\n|---|---|---|\n| %d | %d | %d |\n", t, f, e }' \
+            >> "$GITHUB_STEP_SUMMARY"
+          if [ -f target/site/jacoco/jacoco.csv ]; then
+            awk -F, 'NR>1 && ($2 ~ /domain|application/) {mi+=$4; ci+=$5; ml+=$8; cl+=$9}
+              END {printf "\n**Cobertura (domain + application):** linhas %.1f%% · instruções %.1f%%\n", 100*cl/(cl+ml), 100*ci/(ci+mi)}' \
+              target/site/jacoco/jacoco.csv >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Artefato — relatórios
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorios-testes
+          path: |
+            app/target/surefire-reports
+            app/target/site/jacoco
+          retention-days: 7
+
+  # ------------------------------------------------------------------------------------------------------------------
+  validar-iac:
+    name: Validação de IaC (Terraform e manifestos K8s)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive infra
+
+      - name: terraform validate
+        run: |
+          terraform -chdir=infra init -backend=false -input=false
+          terraform -chdir=infra validate
+
+      - name: Validar manifestos Kubernetes (kustomize + kubeconform)
+        run: |
+          kubectl kustomize k8s > /tmp/oficina.yaml
+          kubectl kustomize k8s/carga > /tmp/carga.yaml
+          docker run --rm -v /tmp:/m ghcr.io/yannh/kubeconform:v0.6.7 -strict -summary /m/oficina.yaml /m/carga.yaml
+
+  # ------------------------------------------------------------------------------------------------------------------
+  imagem-docker:
+    name: Build da imagem Docker
+    runs-on: ubuntu-latest
+    needs: [build-testes, validar-iac]
+    outputs:
+      imagem: ${{ steps.nome.outputs.imagem }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Nome da imagem (GHCR exige minúsculas)
+        id: nome
+        run: echo "imagem=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/oficina-api-fase2" >> "$GITHUB_OUTPUT"
+
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build da imagem
+        uses: docker/build-push-action@v6
+        with:
+          context: app
+          load: true
+          tags: |
+            oficina-api:${{ github.sha }}
+            ${{ steps.nome.outputs.imagem }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Login no GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publicar imagem no GHCR
+        if: github.event_name != 'pull_request'
+        run: |
+          IMAGEM=${{ steps.nome.outputs.imagem }}
+          docker push "$IMAGEM:${{ github.sha }}"
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            docker tag "$IMAGEM:${{ github.sha }}" "$IMAGEM:latest"
+            docker push "$IMAGEM:latest"
+          fi
+          echo "### 🐳 Imagem publicada: \`$IMAGEM:${{ github.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Exportar imagem para o job de deploy
+        run: docker save "oficina-api:${{ github.sha }}" -o /tmp/oficina-api.tar
+
+      - name: Artefato — imagem
+        uses: actions/upload-artifact@v4
+        with:
+          name: imagem-oficina-api
+          path: /tmp/oficina-api.tar
+          retention-days: 1
+
+  # ------------------------------------------------------------------------------------------------------------------
+  deploy:
+    name: Deploy no Kubernetes (Terraform + kind)
+    runs-on: ubuntu-latest
+    needs: imagem-docker
+    if: >
+      (github.event_name == 'workflow_dispatch' && inputs.deploy) ||
+      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'))
+    env:
+      NAMESPACE: oficina
+      API: http://localhost:8080
+      TF_VAR_instalar_headlamp: 'false'   # interface web só faz sentido no cluster local
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - name: Provisionar cluster Kubernetes (Terraform → kind)
+        working-directory: infra
+        run: |
+          terraform init -input=false
+          terraform apply -auto-approve -input=false -target=kind_cluster.oficina
+          echo "KUBECONFIG=$(terraform output -raw kubeconfig)" >> "$GITHUB_ENV"
+
+      - name: Deploy do banco de dados e do metrics-server (Terraform)
+        working-directory: infra
+        run: |
+          terraform apply -auto-approve -input=false
+          kubectl -n "$NAMESPACE" rollout status statefulset/oficina-db --timeout=180s
+          terraform output
+
+      - name: Carregar imagem da API nos nós do cluster
+        uses: actions/download-artifact@v4
+        with:
+          name: imagem-oficina-api
+          path: /tmp
+
+      - name: Importar imagem no containerd dos nós
+        run: |
+          for no in $(docker ps --filter label=io.x-k8s.kind.cluster=oficina --format '{{.Names}}'); do
+            echo "→ $no"
+            docker exec -i "$no" ctr --namespace=k8s.io images import --all-platforms --digests --snapshotter=overlayfs - < /tmp/oficina-api.tar
+          done
+
+      - name: Secrets da aplicação (GitHub Secrets, com valores de demonstração como fallback)
+        env:
+          JWT_SECRET: ${{ secrets.JWT_SECRET || 'segredo-jwt-de-demonstracao-do-pipeline-ci' }}
+          ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME || 'admin' }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD || 'admin123' }}
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET || 'segredo-webhook-de-demonstracao' }}
+        run: |
+          kubectl -n "$NAMESPACE" create secret generic oficina-api-secrets \
+            --from-literal=JWT_SECRET="$JWT_SECRET" \
+            --from-literal=ADMIN_USERNAME="$ADMIN_USERNAME" \
+            --from-literal=ADMIN_PASSWORD="$ADMIN_PASSWORD" \
+            --from-literal=WEBHOOK_SECRET="$WEBHOOK_SECRET" \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Aplicar manifestos YAML (/k8s)
+        working-directory: k8s
+        run: |
+          kustomize edit set image "oficina-api=oficina-api:${{ github.sha }}"
+          kustomize edit remove resource secret.yaml
+          kubectl apply -k .
+          kubectl -n "$NAMESPACE" rollout status deployment/oficina-api --timeout=300s
+          kubectl -n "$NAMESPACE" rollout status deployment/oficina-mailpit --timeout=120s
+
+      - name: Smoke test da API
+        env:
+          ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME || 'admin' }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD || 'admin123' }}
+        run: |
+          for _ in $(seq 1 30); do curl -fs "$API/actuator/health/readiness" && break; sleep 5; done
+          TOKEN=$(curl -fs -X POST "$API/api/auth/login" -H 'Content-Type: application/json' \
+            -d "{\"username\":\"$ADMIN_USERNAME\",\"password\":\"$ADMIN_PASSWORD\"}" | jq -r .accessToken)
+          OS=$(curl -fs -X POST "$API/api/admin/ordens-servico" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+            -d '{"cliente":{"documento":"52998224725","nome":"Smoke Test","email":"smoke@exemplo.com"},
+                 "veiculo":{"placa":"CIC1D23","marca":"Fiat","modelo":"Uno","ano":2020},
+                 "servicos":[{"servicoId":"7b1e2f00-0000-4000-8000-000000000001"}]}' | jq -r .id)
+          echo "OS aberta: $OS"
+          curl -fs "$API/api/admin/ordens-servico/$OS/status" -H "Authorization: Bearer $TOKEN" | jq .
+          curl -fs "$API/api/admin/ordens-servico" -H "Authorization: Bearer $TOKEN" | jq length
+
+      - name: Teste de carga (k6) e escalabilidade automática (HPA)
+        if: github.event_name == 'workflow_dispatch' && inputs.teste_carga
+        run: |
+          kubectl apply -k k8s/carga
+          for _ in $(seq 1 12); do
+            sleep 20
+            echo "---- $(date +%T)"; kubectl -n "$NAMESPACE" get hpa oficina-api --no-headers
+          done
+          kubectl -n "$NAMESPACE" top pods || true
+          kubectl -n "$NAMESPACE" get pods -l app.kubernetes.io/name=oficina-api
+
+      - name: Estado do cluster
+        if: always()
+        run: |
+          {
+            echo '### ☸️ Recursos no namespace oficina'
+            echo '```'
+            kubectl -n "$NAMESPACE" get deploy,statefulset,svc,hpa,pods 2>&1
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Diagnóstico da falha
+        if: failure()
+        run: |
+          kubectl -n "$NAMESPACE" get events --sort-by=.lastTimestamp | tail -40 || true
+          kubectl -n "$NAMESPACE" describe deployment/oficina-api || true
+          kubectl -n "$NAMESPACE" logs deployment/oficina-api --tail=200 || true

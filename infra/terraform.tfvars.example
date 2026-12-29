@@ -1,0 +1,13 @@
+# Copie para terraform.tfvars e ajuste.
+
+# --- Opção 1 (padrão): cluster local com kind ---
+criar_cluster = true
+nome_cluster  = "oficina"
+
+# --- Opção 2: cluster existente (Docker Desktop, minikube, EKS...) ---
+# criar_cluster   = false
+# kubeconfig_path = "~/.kube/config"
+# kube_context    = "docker-desktop"
+
+banco_armazenamento = "1Gi"
+banco_max_conexoes  = 100
