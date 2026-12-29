@@ -1,0 +1,134 @@
+package com.aruw.oficina.integration;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class FilaEWebhookIT extends IntegrationTestSupport {
+
+    private static final String SEGREDO = "segredo-webhook-de-teste";
+    private static final String TROCA_OLEO = "7b1e2f00-0000-4000-8000-000000000001";
+    private static final String FILTRO = "8c2f3a00-0000-4000-8000-000000000002";
+
+    private String abrirOs() throws Exception {
+        Map<String, Object> corpo = Map.of(
+                "cliente", Map.of("documento", cpfAleatorio(), "nome", "Cliente IT", "email", "it@email.com"),
+                "veiculo", Map.of("placa", placaAleatoria(), "marca", "VW", "modelo", "Gol", "ano", 2018),
+                "servicos", List.of(Map.of("servicoId", TROCA_OLEO)),
+                "pecas", List.of(Map.of("pecaId", FILTRO, "quantidade", 1)));
+        return ler(postAdmin("/api/admin/ordens-servico", corpo).andExpect(status().isCreated())).get("id").asText();
+    }
+
+    private String aguardandoAprovacao() throws Exception {
+        String id = abrirOs();
+        postAdmin("/api/admin/ordens-servico/" + id + "/diagnostico", null);
+        postAdmin("/api/admin/ordens-servico/" + id + "/orcamento", null);
+        return id;
+    }
+
+    private ResultActions webhook(String corpo, String assinatura) throws Exception {
+        var requisicao = post("/api/webhooks/orcamentos").contentType(MediaType.APPLICATION_JSON).content(corpo);
+        if (assinatura != null) {
+            requisicao.header("X-Assinatura", assinatura);
+        }
+        return mvc.perform(requisicao);
+    }
+
+    private static String assinar(String corpo) throws Exception {
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(SEGREDO.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        return "sha256=" + HexFormat.of().formatHex(mac.doFinal(corpo.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private static String decisao(String id, String decisao) {
+        return "{\"ordemServicoId\":\"" + id + "\",\"decisao\":\"" + decisao + "\"}";
+    }
+
+    @Test
+    void filaDeAtendimentoTrazApenasOsEmAndamentoNaOrdemDePrioridade() throws Exception {
+        String recebida = abrirOs();
+        String emExecucao = aguardandoAprovacao();
+        postAdmin("/api/admin/ordens-servico/" + emExecucao + "/orcamento/aprovacao", null);
+        String aguardando = aguardandoAprovacao();
+        String finalizada = aguardandoAprovacao();
+        postAdmin("/api/admin/ordens-servico/" + finalizada + "/orcamento/rejeicao", Map.of("motivo", "Caro"));
+
+        JsonNode fila = ler(getAdmin("/api/admin/ordens-servico").andExpect(status().isOk()));
+        List<String> ids = new ArrayList<>();
+        List<String> status = new ArrayList<>();
+        fila.forEach(os -> {
+            ids.add(os.get("id").asText());
+            status.add(os.get("status").asText());
+        });
+
+        assertThat(ids).doesNotContain(finalizada).contains(recebida, emExecucao, aguardando);
+        assertThat(ids.indexOf(emExecucao)).isLessThan(ids.indexOf(aguardando));
+        assertThat(ids.indexOf(aguardando)).isLessThan(ids.indexOf(recebida));
+        assertThat(status).doesNotContain("FINALIZADA", "ENTREGUE");
+        assertThat(status).isSortedAccordingTo((a, b) -> Integer.compare(prioridade(a), prioridade(b)));
+
+        getAdmin("/api/admin/ordens-servico/" + finalizada + "/status").andExpect(jsonPath("$.status").value("FINALIZADA"));
+    }
+
+    private static int prioridade(String status) {
+        return List.of("EM_EXECUCAO", "AGUARDANDO_APROVACAO", "EM_DIAGNOSTICO", "RECEBIDA").indexOf(status);
+    }
+
+    @Test
+    void webhookAprovaOrcamentoDeFormaIdempotente() throws Exception {
+        String id = aguardandoAprovacao();
+        String corpo = decisao(id, "APROVADO");
+
+        webhook(corpo, assinar(corpo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("EM_EXECUCAO"))
+                .andExpect(jsonPath("$.jaProcessada").value(false));
+        webhook(corpo, assinar(corpo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.jaProcessada").value(true));
+
+        getAdmin("/api/admin/ordens-servico/" + id)
+                .andExpect(jsonPath("$.orcamento.canalDecisao").value("NOTIFICACAO_EXTERNA"));
+
+        String recusa = decisao(id, "RECUSADO");
+        webhook(recusa, assinar(recusa)).andExpect(status().isConflict());
+    }
+
+    @Test
+    void webhookRecusaOrcamento() throws Exception {
+        String id = aguardandoAprovacao();
+        String corpo = "{\"ordemServicoId\":\"" + id + "\",\"decisao\":\"RECUSADO\",\"motivo\":\"Preço alto\"}";
+        webhook(corpo, assinar(corpo)).andExpect(jsonPath("$.status").value("FINALIZADA"));
+        getAdmin("/api/admin/ordens-servico/" + id).andExpect(jsonPath("$.orcamento.observacao").value("Preço alto"));
+    }
+
+    @Test
+    void webhookRejeitaAssinaturaInvalidaECorpoInvalido() throws Exception {
+        String id = aguardandoAprovacao();
+        String corpo = decisao(id, "APROVADO");
+        webhook(corpo, null).andExpect(status().isUnauthorized());
+        webhook(corpo, assinar("{}")).andExpect(status().isUnauthorized());
+        getAdmin("/api/admin/ordens-servico/" + id + "/status").andExpect(jsonPath("$.status").value("AGUARDANDO_APROVACAO"));
+
+        String semDecisao = "{\"ordemServicoId\":\"" + id + "\"}";
+        webhook(semDecisao, assinar(semDecisao)).andExpect(status().isBadRequest());
+        String naoJson = "nao-e-json";
+        webhook(naoJson, assinar(naoJson)).andExpect(status().isBadRequest());
+        String inexistente = decisao("00000000-0000-0000-0000-000000000000", "APROVADO");
+        webhook(inexistente, assinar(inexistente)).andExpect(status().isNotFound());
+    }
+}
