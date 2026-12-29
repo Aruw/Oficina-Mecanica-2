@@ -13,7 +13,7 @@
 
     <groupId>com.aruw</groupId>
     <artifactId>oficina</artifactId>
-    <version>2.0.1-SNAPSHOT</version>
+    <version>2.0.2-SNAPSHOT</version>
     <name>oficina</name>
     <description>Sistema Integrado de Atendimento e Execução de Serviços de uma oficina mecânica (Fase 2)</description>
 
