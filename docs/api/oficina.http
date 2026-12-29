@@ -135,5 +135,6 @@ X-Assinatura: sha256=<cole-aqui-o-hex>
 {"ordemServicoId":"{{os2Id}}","decisao":"APROVADO"}
 
 ### 16. Fila de atendimento (sem Finalizadas/Entregues; Em execução > Aguardando aprovação > Em diagnóstico > Recebida)
-GET {{base}}/api/admin/ordens-servico
+# Paginada: totais nos cabeçalhos X-Total-Count e X-Total-Pages
+GET {{base}}/api/admin/ordens-servico?pagina=1&tamanho=20
 Authorization: Bearer {{token}}

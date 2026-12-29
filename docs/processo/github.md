@@ -46,6 +46,8 @@ Validação IaC ───┘
 | **Build da imagem Docker**       | buildx com cache · push `ghcr.io/<owner>/oficina-api-fase2:<sha>` (e `:latest` na `main`) · imagem salva como artefato                                                                                                                             |
 | **Deploy no Kubernetes**         | Terraform cria o cluster kind → Terraform faz o deploy do banco e do metrics-server → imagem carregada nos nós → Secrets a partir dos GitHub Secrets → `kubectl apply -k k8s` → `rollout status` → smoke test → (opcional) teste de carga k6 + HPA |
 
+O Grafana não é instalado no pipeline e o agente OpenTelemetry fica desligado.
+
 GitHub Secrets opcionais (sem eles são usados valores de demonstração): `JWT_SECRET`, `ADMIN_USERNAME`,
 `ADMIN_PASSWORD`, `WEBHOOK_SECRET`.
 
@@ -136,7 +138,7 @@ Sem `NEXUS_URL`, o job e o step de publicação ficam como *skipped*.
 
 O job **Próxima versão** abre o PR para a `develop` e faz o **merge (squash)** com exclusão da branch. O bump só altera a
 versão no `pom.xml` e o código da `develop` já foi validado, então **o 🚀 CI/CD não roda** nessa branch
-(`chore/proxima-versao-**` está em `branches-ignore`). Para atender o check obrigatório da `develop`, o Release publica o
+(o commit leva `[skip ci]`, que não é repassado para a `develop` no merge). Para atender o check obrigatório da `develop`, o Release publica o
 status **`Cobertura`** direto no commit do PR (via API de status, em nome do GitHub Actions).
 
 Opcional: com um secret **`RELEASE_TOKEN`** (fine-grained PAT com **Contents** e **Pull requests** em *Read and write*),

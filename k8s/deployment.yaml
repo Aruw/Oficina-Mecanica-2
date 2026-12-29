@@ -40,6 +40,12 @@ spec:
             - secretRef:
                 name: oficina-api-secrets
           env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.namespace=oficina,k8s.pod.name=$(POD_NAME)
             - name: DB_USERNAME
               valueFrom:
                 secretKeyRef:
@@ -50,14 +56,14 @@ spec:
                 secretKeyRef:
                   name: oficina-db-credentials
                   key: password
-          # Memória: a JVM não devolve o heap após o pico (~340Mi por pod); com request menor o HPA nunca reduziria as réplicas
+          # Memória: a JVM não devolve o heap após o pico; heap de 50% + agente OpenTelemetry ficam abaixo dos 80% do HPA, senão ele nunca reduziria as réplicas
           resources:
             requests:
               cpu: 250m
-              memory: 768Mi
+              memory: 1Gi
             limits:
               cpu: "1"
-              memory: 768Mi
+              memory: 1Gi
           startupProbe:
             httpGet:
               path: /actuator/health/liveness

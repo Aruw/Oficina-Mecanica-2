@@ -911,7 +911,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/admin/ordens-servico",
+              "raw": "{{baseUrl}}/api/admin/ordens-servico?pagina=1&tamanho=20",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -919,9 +919,19 @@
                 "api",
                 "admin",
                 "ordens-servico"
+              ],
+              "query": [
+                {
+                  "key": "pagina",
+                  "value": "1"
+                },
+                {
+                  "key": "tamanho",
+                  "value": "20"
+                }
               ]
             },
-            "description": "Em execução > Aguardando aprovação > Em diagnóstico > Recebida; mais antigas primeiro. Finalizadas e Entregues são excluídas da listagem (exclusão lógica)."
+            "description": "Em execução > Aguardando aprovação > Em diagnóstico > Recebida; mais antigas primeiro. Finalizadas e Entregues são excluídas da listagem (exclusão lógica). Paginada: até 100 OS por página, com os totais nos cabeçalhos X-Total-Count e X-Total-Pages."
           },
           "event": [
             {
@@ -937,8 +947,12 @@
                   "    for (let i = 1; i < fila.length; i++) {",
                   "        const a = fila[i - 1], b = fila[i];",
                   "        const pa = ordem.indexOf(a.status), pb = ordem.indexOf(b.status);",
-                  "        pm.expect(pa < pb || (pa === pb && a.criadaEm <= b.criadaEm)).to.be.true;",
+                  "        pm.expect(pa < pb || (pa === pb && a.criadaEm.replace(\"Z\", \"\") <= b.criadaEm.replace(\"Z\", \"\"))).to.be.true;",
                   "    }",
+                  "});",
+                  "pm.test(\"Paginada, com totais nos cabeçalhos\", () => {",
+                  "    pm.expect(fila.length).to.be.at.most(20);",
+                  "    pm.expect(Number(pm.response.headers.get(\"X-Total-Count\"))).to.be.at.least(fila.length);",
                   "});"
                 ]
               }
