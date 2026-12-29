@@ -5,6 +5,7 @@ import com.aruw.oficina.application.cliente.port.out.ClienteRepository;
 import com.aruw.oficina.application.estoque.port.out.MovimentacaoEstoqueRepository;
 import com.aruw.oficina.application.estoque.port.out.PecaRepository;
 import com.aruw.oficina.application.ordemservico.port.out.OrdemServicoRepository;
+import com.aruw.oficina.application.shared.Pagina;
 import com.aruw.oficina.application.shared.port.out.PublicadorEventos;
 import com.aruw.oficina.application.veiculo.port.out.VeiculoRepository;
 import com.aruw.oficina.domain.catalogo.Servico;
@@ -146,10 +147,15 @@ public class RepositoriosEmMemoria {
         }
 
         @Override
-        public List<OrdemServico> findByStatusIn(Collection<StatusOrdemServico> status) {
-            return filtrar(os -> status.contains(os.getStatus())).stream()
-                    .sorted(Comparator.comparing(OrdemServico::getCriadaEm))
+        public Pagina<OrdemServico> listarPorOrdemDeAtendimento(Collection<StatusOrdemServico> status, int pagina,
+                                                                int tamanho) {
+            List<OrdemServico> fila = filtrar(os -> status.contains(os.getStatus()));
+            List<OrdemServico> itens = fila.stream()
+                    .sorted(OrdemServico.ORDEM_DE_ATENDIMENTO)
+                    .skip((long) (pagina - 1) * tamanho)
+                    .limit(tamanho)
                     .toList();
+            return new Pagina<>(itens, pagina, tamanho, fila.size());
         }
 
         @Override

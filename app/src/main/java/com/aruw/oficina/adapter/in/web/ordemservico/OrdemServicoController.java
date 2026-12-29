@@ -12,13 +12,18 @@ import com.aruw.oficina.application.ordemservico.port.in.ConsultarMetricasUseCas
 import com.aruw.oficina.application.ordemservico.port.in.ConsultarOrdemServicoUseCase;
 import com.aruw.oficina.application.ordemservico.port.in.DecidirOrcamentoUseCase;
 import com.aruw.oficina.application.ordemservico.port.in.GerenciarItensOrdemServicoUseCase;
+import com.aruw.oficina.application.shared.Pagina;
 import com.aruw.oficina.domain.ordemservico.StatusOrdemServico;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -33,6 +38,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
+@Validated
 @RequestMapping("/api/admin/ordens-servico")
 @Tag(name = "Ordens de Serviço", description = "Abertura, consulta, itens, orçamento e ciclo de vida da OS")
 @SecurityRequirement(name = "bearerAuth")
@@ -70,9 +76,19 @@ public class OrdemServicoController {
 
     @GetMapping
     @Operation(summary = "Fila de atendimento: OS em andamento por prioridade (Em execução > Aguardando aprovação > "
-            + "Em diagnóstico > Recebida) e mais antigas primeiro; Finalizadas e Entregues não aparecem")
-    public List<OrdemServicoResumo> listar(@RequestParam(required = false) StatusOrdemServico status) {
-        return consulta.listarFilaDeAtendimento(status);
+            + "Em diagnóstico > Recebida) e mais antigas primeiro; Finalizadas e Entregues não aparecem",
+            description = "Paginada. Os totais vêm nos cabeçalhos X-Total-Count (OS na fila) e X-Total-Pages (páginas).")
+    public ResponseEntity<List<OrdemServicoResumo>> listar(
+            @RequestParam(required = false) StatusOrdemServico status,
+            @Parameter(description = "Número da página, a partir de 1")
+            @RequestParam(defaultValue = "1") @Min(1) @Max(1_000_000) int pagina,
+            @Parameter(description = "OS por página, até 100")
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int tamanho) {
+        Pagina<OrdemServicoResumo> fila = consulta.listarFilaDeAtendimento(status, pagina, tamanho);
+        return ResponseEntity.ok()
+                .header("X-Total-Count", String.valueOf(fila.totalItens()))
+                .header("X-Total-Pages", String.valueOf(fila.totalPaginas()))
+                .body(fila.itens());
     }
 
     @GetMapping("/{id}")

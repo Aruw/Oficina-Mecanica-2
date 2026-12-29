@@ -26,7 +26,7 @@ Situação **depois das correções** aplicadas nesta análise (listadas abaixo)
 | Dependências do `app/pom.xml`           | 0        | 0    | 0      |
 | Segredos no repositório                 | 0        | 0    | 0      |
 | `app/Dockerfile` e `infra/` (Terraform) | 0        | 0    | 0      |
-| `k8s/` (manifestos)                     | 0        | 0    | 4      |
+| `k8s/` (manifestos) | 0 | 1 | 6 |
 | Imagem — pacotes Alpine                 | 0        | 0    | 0      |
 | Imagem — bibliotecas Java               | 5        | 2    | 4      |
 
@@ -75,6 +75,19 @@ publicadas. A versão em uso, 3.5.16, é a mais recente da linha 3.5.
 O Deployment da API não tem apontamentos de permissão: roda como não-root, sem escalonamento de privilégios, com sistema de
 arquivos somente leitura e sem *capabilities*.
 
+A linha a mais em `k8s/` vem do Grafana, avaliado a seguir.
+
+### Observabilidade
+
+| Item | Avaliação |
+|---|---|
+| `k8s/observabilidade/grafana.yaml`: 1 HIGH e 2 MEDIUM | A imagem `grafana/otel-lgtm` exige root e escrita no próprio sistema de arquivos. Roda sem *capabilities*, sem escalonamento de privilégios e com `seccomp` |
+| Imagem `grafana/otel-lgtm:0.44.0`: 165 HIGH e 145 MEDIUM, nenhuma CRITICAL | Aceito **só para demonstração**: reúne vários produtos, fica fora do pipeline e a porta é publicada apenas em `127.0.0.1` |
+| Grafana sem login | Aceito só para demonstração, pelo mesmo motivo |
+| CPF/CNPJ nas rotas do cliente (`?documento=`) | **Corrigido:** o coletor remove os parâmetros da URL antes de gravar os traces |
+
+O agente OpenTelemetry não trouxe nenhuma vulnerabilidade nova para a imagem da API.
+
 ### Pendência recomendada
 
 Planejar a migração para o **Spring Boot 4**, que concentra as correções restantes.
@@ -113,7 +126,7 @@ O job *Análise estática* do workflow 🔨 Develop envia o código e a cobertur
 ([como configurar](../processo/github.md#sonarqube-cloud-gratuito-para-repositórios-públicos)). **Ainda não há medição da
 Fase 2.**
 
-No build, os 125 testes passam e a cobertura mínima de 80% em `domain` + `application` é verificada pelo JaCoCo.
+No build, os 128 testes passam e a cobertura mínima de 80% em `domain` + `application` é verificada pelo JaCoCo.
 
 ## Histórico — Fase 1 (16/10/2026)
 

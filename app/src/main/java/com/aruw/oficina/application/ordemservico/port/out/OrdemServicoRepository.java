@@ -1,5 +1,6 @@
 package com.aruw.oficina.application.ordemservico.port.out;
 
+import com.aruw.oficina.application.shared.Pagina;
 import com.aruw.oficina.application.shared.RecursoNaoEncontradoException;
 import com.aruw.oficina.domain.ordemservico.OrdemServico;
 import com.aruw.oficina.domain.ordemservico.StatusOrdemServico;
@@ -15,7 +16,7 @@ public interface OrdemServicoRepository {
 
     Optional<OrdemServico> findById(UUID id);
 
-    List<OrdemServico> findByStatusIn(Collection<StatusOrdemServico> status);
+    Pagina<OrdemServico> listarPorOrdemDeAtendimento(Collection<StatusOrdemServico> status, int pagina, int tamanho);
 
     boolean existsByClienteId(UUID clienteId);
 

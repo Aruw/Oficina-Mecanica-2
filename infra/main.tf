@@ -30,6 +30,12 @@ resource "kind_cluster" "oficina" {
         host_port      = 8090
         listen_address = "127.0.0.1"
       }
+
+      extra_port_mappings {
+        container_port = 30030
+        host_port      = 3000
+        listen_address = "127.0.0.1"
+      }
     }
 
     node {
