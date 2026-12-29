@@ -116,6 +116,17 @@ colaterais; decisão divergente → 409. O canal (`OFICINA`, `CLIENTE`, `NOTIFIC
   banco gerada pelo Terraform.
 - Contêiner não-root, `readOnlyRootFilesystem`, `capabilities: drop ALL`, `seccompProfile: RuntimeDefault`.
 
-## Escalabilidade
+## Escalabilidade e resiliência
 
-Ver a seção 6 do [README](../README.md#6-escalabilidade-e-resiliência--decisões).
+| Decisão | Motivo |
+|---|---|
+| API *stateless* (JWT, sem sessão) | Qualquer réplica atende qualquer requisição → escala horizontal |
+| HPA por CPU (70%) **e** memória (80%), 2–6 réplicas, *scale-down* com janela de 2 min | Absorve picos sem "efeito sanfona"; mínimo de 2 garante disponibilidade |
+| `requests`/`limits` + `MaxRAMPercentage=75` | Base correta para o HPA e JVM respeitando o limite do container |
+| *Startup/readiness/liveness probes* + `preStop` + *graceful shutdown* | Pod só recebe tráfego quando pronto; *scale-in* e deploy não derrubam requisições |
+| *Rolling update* com `maxUnavailable: 0` | Deploy sem indisponibilidade |
+| Pool Hikari 10/réplica e `max_connections=100` | 6 réplicas × 10 conexões cabem no PostgreSQL |
+| Índice `(status, criada_em)` + `default_batch_fetch_size` | Fila de atendimento eficiente com volume alto (sem N+1) |
+| Notificação assíncrona após *commit* | Lentidão do SMTP não aumenta o tempo de resposta |
+| Webhook idempotente com HMAC | Parceiros externos podem reenviar notificações com segurança |
+| Lock otimista (`@Version`) | Duas réplicas não aprovam/baixam estoque da mesma OS em duplicidade |

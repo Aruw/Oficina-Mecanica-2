@@ -9,7 +9,7 @@ para a **Arquitetura Hexagonal**, e a entrada de três regras novas: decisão do
 | Event Storming (3 fluxos)                                          | [event-storming.md](event-storming.md)                                                                                                            | Atualizado para a Fase 2     |
 | Diagramas (contextos, agregados, estados, sequências, arquitetura) | [diagramas.md](diagramas.md)                                                                                                                      | Atualizado para a Fase 2     |
 | Linguagem Ubíqua e glossário                                       | [linguagem-ubiqua.md](linguagem-ubiqua.md)                                                                                                        | Atualizado para a Fase 2     |
-| Quadro no Miro                                                     | [Board](https://miro.com/app/board/uXjVEToLmPQ=/?share_link_id=864403710496) · [PDF](<Miro - Oficina Mecânica - DDD (Tech Challenge Fase 1).pdf>) | Registro histórico da Fase 1 |
+| Quadro no Miro                                                     | [Board](https://miro.com/app/board/uXjVEToLmPQ=/?share_link_id=864403710496)                                                                      | Registro histórico da Fase 1 |
 | PDFs exportados                                                    | [event-storming.pdf](event-storming.pdf) · [diagramas.pdf](diagramas.pdf)                                                                         | Registro histórico da Fase 1 |
 
 > Em caso de diferença entre os arquivos, valem os documentos `.md`.
