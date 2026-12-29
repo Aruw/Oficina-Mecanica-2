@@ -13,6 +13,12 @@ spec:
         app.kubernetes.io/name: oficina-carga
     spec:
       restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 12345
+        runAsGroup: 12345
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: k6
           image: grafana/k6:1.0.0
@@ -34,10 +40,20 @@ spec:
               value: "40"
             - name: DURACAO
               value: 4m
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           volumeMounts:
             - name: script
               mountPath: /scripts
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
       volumes:
         - name: script
           configMap:
             name: oficina-carga-script
+        - name: tmp
+          emptyDir: {}

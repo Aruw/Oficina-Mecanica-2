@@ -1,0 +1,139 @@
+### Roteiro de demonstração da API (VS Code REST Client / IntelliJ HTTP Client)
+@base = http://localhost:8080
+@cpf = 529.982.247-25
+
+### 1. Login (credenciais de demonstração do docker-compose)
+# @name login
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "admin123" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### 2. Catálogo (serviços e peças pré-cadastrados pelo Flyway)
+GET {{base}}/api/admin/servicos
+Authorization: Bearer {{token}}
+
+###
+GET {{base}}/api/admin/pecas
+Authorization: Bearer {{token}}
+
+### 3. Abrir OS (cadastra cliente e veículo se não existirem)
+# @name os
+POST {{base}}/api/admin/ordens-servico
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "cliente": { "documento": "{{cpf}}", "nome": "Maria da Silva", "email": "maria@email.com", "telefone": "11999990000" },
+  "veiculo": { "placa": "BRA2E19", "marca": "Honda", "modelo": "Civic", "ano": 2020 },
+  "descricaoProblema": "Revisão dos 40 mil km e barulho ao frear",
+  "servicos": [ { "servicoId": "7b1e2f00-0000-4000-8000-000000000001" } ],
+  "pecas": [ { "pecaId": "8c2f3a00-0000-4000-8000-000000000001", "quantidade": 4 } ]
+}
+
+###
+@osId = {{os.response.body.id}}
+
+### 4. Iniciar diagnóstico
+POST {{base}}/api/admin/ordens-servico/{{osId}}/diagnostico
+Authorization: Bearer {{token}}
+
+### 5. Incluir serviço e peça
+POST {{base}}/api/admin/ordens-servico/{{osId}}/servicos
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "servicoId": "7b1e2f00-0000-4000-8000-000000000004" }
+
+###
+POST {{base}}/api/admin/ordens-servico/{{osId}}/pecas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "pecaId": "8c2f3a00-0000-4000-8000-000000000003", "quantidade": 1 }
+
+### 6. Gerar e enviar orçamento (→ AGUARDANDO_APROVACAO)
+POST {{base}}/api/admin/ordens-servico/{{osId}}/orcamento
+Authorization: Bearer {{token}}
+
+### 7. Cliente acompanha (sem token, com CPF)
+GET {{base}}/api/public/ordens-servico/{{osId}}?documento={{cpf}}
+
+### 8. Cliente aprova (→ EM_EXECUCAO + baixa de estoque)
+POST {{base}}/api/public/ordens-servico/{{osId}}/orcamento/aprovacao
+Content-Type: application/json
+
+{ "documento": "{{cpf}}" }
+
+### 9. Finalizar e entregar
+POST {{base}}/api/admin/ordens-servico/{{osId}}/finalizacao
+Authorization: Bearer {{token}}
+
+###
+POST {{base}}/api/admin/ordens-servico/{{osId}}/entrega
+Authorization: Bearer {{token}}
+
+### 10. Detalhe com histórico de status
+GET {{base}}/api/admin/ordens-servico/{{osId}}
+Authorization: Bearer {{token}}
+
+### 11. Fila de OS por prioridade e tempo médio de execução
+GET {{base}}/api/admin/ordens-servico
+Authorization: Bearer {{token}}
+
+###
+GET {{base}}/api/admin/ordens-servico/metricas/tempo-medio-execucao
+Authorization: Bearer {{token}}
+
+### 12. Estoque após a baixa
+GET {{base}}/api/admin/pecas/8c2f3a00-0000-4000-8000-000000000001/movimentacoes
+Authorization: Bearer {{token}}
+
+### ================= Fase 2 =================
+
+### 13. Consultar status da OS (admin e cliente)
+GET {{base}}/api/admin/ordens-servico/{{osId}}/status
+Authorization: Bearer {{token}}
+
+###
+GET {{base}}/api/public/ordens-servico/{{osId}}/status?documento={{cpf}}
+
+### 14. Nova OS para o webhook (CPF e placa diferentes)
+# @name os2
+POST {{base}}/api/admin/ordens-servico
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "cliente": { "documento": "111.444.777-35", "nome": "João Pereira", "email": "joao@email.com" },
+  "veiculo": { "placa": "QWE4R56", "marca": "VW", "modelo": "Polo", "ano": 2021 },
+  "servicos": [ { "servicoId": "7b1e2f00-0000-4000-8000-000000000002" } ]
+}
+
+###
+@os2Id = {{os2.response.body.id}}
+
+###
+POST {{base}}/api/admin/ordens-servico/{{os2Id}}/diagnostico
+Authorization: Bearer {{token}}
+
+###
+POST {{base}}/api/admin/ordens-servico/{{os2Id}}/orcamento
+Authorization: Bearer {{token}}
+
+### 15. Webhook de aprovação externa (assinatura HMAC-SHA256 do corpo com WEBHOOK_SECRET)
+# Gere a assinatura do corpo exato abaixo (sem quebra de linha final):
+#   printf '%s' '{"ordemServicoId":"<id>","decisao":"APROVADO"}' | openssl dgst -sha256 -hmac 'troque-este-segredo-do-webhook'
+# A collection do Postman calcula a assinatura automaticamente (pasta "3.1 Webhook").
+POST {{base}}/api/webhooks/orcamentos
+Content-Type: application/json
+X-Assinatura: sha256=<cole-aqui-o-hex>
+
+{"ordemServicoId":"{{os2Id}}","decisao":"APROVADO"}
+
+### 16. Fila de atendimento (sem Finalizadas/Entregues; Em execução > Aguardando aprovação > Em diagnóstico > Recebida)
+GET {{base}}/api/admin/ordens-servico
+Authorization: Bearer {{token}}
