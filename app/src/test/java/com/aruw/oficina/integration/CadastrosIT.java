@@ -87,6 +87,40 @@ class CadastrosIT extends IntegrationTestSupport {
     }
 
     @Test
+    void recusaPrecoAcimaDoMaximo() throws Exception {
+        postAdmin("/api/admin/servicos", Map.of("nome", "Caro", "preco", 99_999_999_999L, "tempoEstimadoMinutos", 10))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.campos.preco").exists());
+        postAdmin("/api/admin/pecas", Map.of("codigo", "CARA", "nome", "Cara", "tipo", "PECA",
+                "precoUnitario", 99_999_999_999L, "quantidadeEstoque", 1, "estoqueMinimo", 0))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.campos.precoUnitario").exists());
+    }
+
+    @Test
+    void pecaDeOsEmAndamentoSoERemovidaDepoisDoEncerramento() throws Exception {
+        String peca = ler(postAdmin("/api/admin/pecas", Map.of("codigo", "USO-" + System.nanoTime(), "nome", "Correia",
+                "tipo", "PECA", "precoUnitario", 50, "quantidadeEstoque", 2, "estoqueMinimo", 0))).get("id").asText();
+        String os = "/api/admin/ordens-servico/" + ler(postAdmin("/api/admin/ordens-servico", Map.of(
+                "cliente", Map.of("documento", cpfAleatorio(), "nome", "Rita"),
+                "veiculo", Map.of("placa", placaAleatoria(), "marca", "Fiat", "modelo", "Uno", "ano", 2015),
+                "pecas", java.util.List.of(Map.of("pecaId", peca, "quantidade", 1))))
+                .andExpect(status().isCreated())).get("id").asText();
+        postAdmin(os + "/diagnostico", null).andExpect(status().isOk());
+        postAdmin(os + "/orcamento", null).andExpect(status().isOk());
+
+        deleteAdmin("/api/admin/pecas/" + peca).andExpect(status().isUnprocessableEntity());
+        postAdmin(os + "/orcamento/aprovacao", null).andExpect(status().isOk());
+        postAdmin(os + "/finalizacao", null).andExpect(status().isOk());
+
+        deleteAdmin("/api/admin/pecas/" + peca).andExpect(status().isNoContent());
+        getAdmin(os).andExpect(jsonPath("$.pecas[0].nome").value("Correia"));
+    }
+
+    @Test
+    void rotaInexistenteResponde404() throws Exception {
+        getAdmin("/api/admin/nao-existe").andExpect(status().isNotFound());
+    }
+
+    @Test
     void crudDePecaComControleDeEstoque() throws Exception {
         String codigo = "TEST-" + System.nanoTime();
         String id = ler(postAdmin("/api/admin/pecas", Map.of("codigo", codigo, "nome", "Vela", "tipo", "PECA",

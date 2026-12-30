@@ -1,21 +1,27 @@
 package com.aruw.oficina.adapter.in.web.peca;
 
+import com.aruw.oficina.adapter.in.web.RespostaPaginada;
 import com.aruw.oficina.application.estoque.PecaCommand;
 import com.aruw.oficina.application.estoque.port.in.GerenciarEstoqueUseCase;
 import com.aruw.oficina.domain.estoque.MovimentacaoEstoque;
 import com.aruw.oficina.domain.estoque.Peca;
 import com.aruw.oficina.domain.estoque.TipoItemEstoque;
+import com.aruw.oficina.domain.shared.Dinheiro;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,6 +38,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
+@Validated
 @RequestMapping("/api/admin/pecas")
 @Tag(name = "Peças e insumos", description = "CRUD de peças/insumos e controle de estoque")
 @SecurityRequirement(name = "bearerAuth")
@@ -48,7 +55,7 @@ public class PecaController {
             @NotBlank @Size(max = 120) String nome,
             @Size(max = 500) String descricao,
             @NotNull TipoItemEstoque tipo,
-            @NotNull @DecimalMin("0.00") BigDecimal precoUnitario,
+            @NotNull @DecimalMin("0.00") @DecimalMax(Dinheiro.MAXIMO_TEXTO) BigDecimal precoUnitario,
             @Min(0) int quantidadeEstoque,
             @Min(0) int estoqueMinimo) {
 
@@ -83,9 +90,15 @@ public class PecaController {
     }
 
     @GetMapping
-    @Operation(summary = "Lista peças e insumos (opcionalmente apenas os abaixo do estoque mínimo)")
-    public List<PecaResponse> listar(@RequestParam(defaultValue = "false") boolean abaixoDoMinimo) {
-        return estoque.listar(abaixoDoMinimo).stream().map(PecaResponse::de).toList();
+    @Operation(summary = "Lista peças e insumos por código (opcionalmente apenas os abaixo do estoque mínimo)",
+            description = "Paginada. Os totais vêm nos cabeçalhos X-Total-Count e X-Total-Pages.")
+    public ResponseEntity<List<PecaResponse>> listar(
+            @RequestParam(defaultValue = "false") boolean abaixoDoMinimo,
+            @Parameter(description = "Número da página, a partir de 1")
+            @RequestParam(defaultValue = "1") @Min(1) @Max(1_000_000) int pagina,
+            @Parameter(description = "Itens por página, até 100")
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int tamanho) {
+        return RespostaPaginada.de(estoque.listar(abaixoDoMinimo, pagina, tamanho), PecaResponse::de);
     }
 
     @GetMapping("/{id}")
@@ -107,9 +120,15 @@ public class PecaController {
     }
 
     @GetMapping("/{id}/movimentacoes")
-    @Operation(summary = "Histórico de movimentações de estoque do item")
-    public List<MovimentacaoResponse> movimentacoes(@PathVariable UUID id) {
-        return estoque.movimentacoes(id).stream().map(MovimentacaoResponse::de).toList();
+    @Operation(summary = "Histórico de movimentações de estoque do item, das mais recentes para as mais antigas",
+            description = "Paginada. Os totais vêm nos cabeçalhos X-Total-Count e X-Total-Pages.")
+    public ResponseEntity<List<MovimentacaoResponse>> movimentacoes(
+            @PathVariable UUID id,
+            @Parameter(description = "Número da página, a partir de 1")
+            @RequestParam(defaultValue = "1") @Min(1) @Max(1_000_000) int pagina,
+            @Parameter(description = "Itens por página, até 100")
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int tamanho) {
+        return RespostaPaginada.de(estoque.movimentacoes(id, pagina, tamanho), MovimentacaoResponse::de);
     }
 
     @DeleteMapping("/{id}")

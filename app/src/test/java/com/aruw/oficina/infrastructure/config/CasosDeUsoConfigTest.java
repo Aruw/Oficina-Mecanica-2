@@ -18,7 +18,7 @@ class CasosDeUsoConfigTest {
         TransactionAttribute escrita = fonte.getTransactionAttribute(
                 ServicoService.class.getMethod("remover", java.util.UUID.class), ServicoService.class);
         TransactionAttribute leitura = fonte.getTransactionAttribute(
-                ServicoService.class.getMethod("listar"), ServicoService.class);
+                ServicoService.class.getMethod("listar", int.class, int.class), ServicoService.class);
 
         assertThat(escrita).isNotNull();
         assertThat(escrita.isReadOnly()).isFalse();

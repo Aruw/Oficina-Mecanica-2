@@ -3,10 +3,10 @@ package com.aruw.oficina.application.catalogo;
 import com.aruw.oficina.application.catalogo.port.in.GerenciarServicosUseCase;
 import com.aruw.oficina.application.catalogo.port.out.ServicoRepository;
 import com.aruw.oficina.application.shared.CasoDeUso;
+import com.aruw.oficina.application.shared.Pagina;
 import com.aruw.oficina.application.shared.SomenteLeitura;
 import com.aruw.oficina.domain.catalogo.Servico;
 
-import java.util.List;
 import java.util.UUID;
 
 @CasoDeUso
@@ -49,8 +49,8 @@ public class ServicoService implements GerenciarServicosUseCase {
 
     @Override
     @SomenteLeitura
-    public List<Servico> listar() {
-        return servicos.findAll();
+    public Pagina<Servico> listar(int pagina, int tamanho) {
+        return servicos.listar(pagina, tamanho);
     }
 
     @Override

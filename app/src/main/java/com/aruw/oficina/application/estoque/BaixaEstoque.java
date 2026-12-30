@@ -9,6 +9,8 @@ import com.aruw.oficina.domain.estoque.Peca;
 import com.aruw.oficina.domain.ordemservico.ItemPeca;
 import com.aruw.oficina.domain.ordemservico.OrdemServico;
 
+import java.util.Comparator;
+
 @ComponenteDeAplicacao
 public class BaixaEstoque {
 
@@ -23,11 +25,14 @@ public class BaixaEstoque {
     }
 
     public void baixarItensDa(OrdemServico os) {
-        os.getItensPeca().forEach(item -> baixar(item, os));
+        // Ordem fixa: duas OS com as mesmas peças nunca ficam esperando uma pela outra
+        os.getItensPeca().stream()
+                .sorted(Comparator.comparing(ItemPeca::pecaId))
+                .forEach(item -> baixar(item, os));
     }
 
     private void baixar(ItemPeca item, OrdemServico os) {
-        Peca peca = pecas.obter(item.pecaId());
+        Peca peca = pecas.obterParaBaixa(item.pecaId());
         peca.darBaixa(item.quantidade());
         movimentacoes.save(MovimentacaoEstoque.saidaPorOrdemServico(peca.getId(), item.quantidade(), os.getId()));
         pecas.save(peca);

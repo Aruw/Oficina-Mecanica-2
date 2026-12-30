@@ -1,10 +1,12 @@
 package com.aruw.oficina.adapter.in.web.veiculo;
 
+import com.aruw.oficina.adapter.in.web.RespostaPaginada;
 import com.aruw.oficina.adapter.in.web.validation.PlacaValida;
 import com.aruw.oficina.application.veiculo.VeiculoCommand;
 import com.aruw.oficina.application.veiculo.port.in.GerenciarVeiculosUseCase;
 import com.aruw.oficina.domain.veiculo.Veiculo;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -15,6 +17,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,6 +32,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
+@Validated
 @RequestMapping("/api/admin/veiculos")
 @Tag(name = "Veículos", description = "CRUD de veículos (placa padrão antigo ou Mercosul)")
 @SecurityRequirement(name = "bearerAuth")
@@ -67,9 +71,15 @@ public class VeiculoController {
     }
 
     @GetMapping
-    @Operation(summary = "Lista veículos (opcionalmente de um cliente)")
-    public List<VeiculoResponse> listar(@RequestParam(required = false) UUID clienteId) {
-        return veiculos.listar(clienteId).stream().map(VeiculoResponse::de).toList();
+    @Operation(summary = "Lista veículos por placa (opcionalmente de um cliente)",
+            description = "Paginada. Os totais vêm nos cabeçalhos X-Total-Count e X-Total-Pages.")
+    public ResponseEntity<List<VeiculoResponse>> listar(
+            @RequestParam(required = false) UUID clienteId,
+            @Parameter(description = "Número da página, a partir de 1")
+            @RequestParam(defaultValue = "1") @Min(1) @Max(1_000_000) int pagina,
+            @Parameter(description = "Itens por página, até 100")
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int tamanho) {
+        return RespostaPaginada.de(veiculos.listar(clienteId, pagina, tamanho), VeiculoResponse::de);
     }
 
     @GetMapping("/{id}")

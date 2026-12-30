@@ -1,10 +1,10 @@
 package com.aruw.oficina.domain.catalogo;
 
 import com.aruw.oficina.domain.shared.AggregateRoot;
+import com.aruw.oficina.domain.shared.Dinheiro;
 import com.aruw.oficina.domain.shared.DomainException;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.UUID;
 
 public class Servico extends AggregateRoot {
@@ -41,15 +41,13 @@ public class Servico extends AggregateRoot {
         if (nome == null || nome.isBlank()) {
             throw new DomainException("Nome do serviço é obrigatório");
         }
-        if (preco == null || preco.signum() < 0) {
-            throw new DomainException("Preço do serviço deve ser maior ou igual a zero");
-        }
+        BigDecimal precoValidado = Dinheiro.validarPreco(preco, "Preço do serviço");
         if (tempoEstimadoMinutos <= 0) {
             throw new DomainException("Tempo estimado do serviço deve ser positivo");
         }
         this.nome = nome.trim();
         this.descricao = descricao;
-        this.preco = preco.setScale(2, RoundingMode.HALF_EVEN);
+        this.preco = precoValidado;
         this.tempoEstimadoMinutos = tempoEstimadoMinutos;
     }
 

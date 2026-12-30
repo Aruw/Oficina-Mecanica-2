@@ -14,6 +14,7 @@ import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Role;
+import org.springframework.core.Ordered;
 import org.springframework.transaction.interceptor.RuleBasedTransactionAttribute;
 import org.springframework.transaction.interceptor.TransactionAttributeSource;
 import org.springframework.transaction.interceptor.TransactionInterceptor;
@@ -28,13 +29,28 @@ import java.lang.reflect.Method;
                 classes = {CasoDeUso.class, ComponenteDeAplicacao.class}))
 public class CasosDeUsoConfig {
 
+    private static final long ESPERA_MAXIMA_MS = 50;
+    private static final int ORDEM_TRANSACAO = Ordered.LOWEST_PRECEDENCE;
+
+    @Bean
+    @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
+    static Advisor repeticaoDosCasosDeUso() {
+        DefaultPointcutAdvisor advisor = new DefaultPointcutAdvisor(
+                new AnnotationMatchingPointcut(CasoDeUso.class, true), new RepeticaoEmConflito(ESPERA_MAXIMA_MS));
+        advisor.setOrder(ORDEM_TRANSACAO - 1); // por fora da transação: cada tentativa abre uma nova
+        return advisor;
+    }
+
     @Bean
     @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
     static Advisor transacaoDosCasosDeUso(BeanFactory beanFactory) {
         TransactionInterceptor interceptor = new TransactionInterceptor();
         interceptor.setTransactionAttributeSource(atributosTransacionais());
         interceptor.setBeanFactory(beanFactory);
-        return new DefaultPointcutAdvisor(new AnnotationMatchingPointcut(CasoDeUso.class, true), interceptor);
+        DefaultPointcutAdvisor advisor = new DefaultPointcutAdvisor(
+                new AnnotationMatchingPointcut(CasoDeUso.class, true), interceptor);
+        advisor.setOrder(ORDEM_TRANSACAO);
+        return advisor;
     }
 
     static TransactionAttributeSource atributosTransacionais() {

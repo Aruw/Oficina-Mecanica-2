@@ -3,10 +3,10 @@ package com.aruw.oficina.adapter.out.persistence;
 import com.aruw.oficina.adapter.out.persistence.entity.ServicoEntity;
 import com.aruw.oficina.adapter.out.persistence.jpa.ServicoJpaRepository;
 import com.aruw.oficina.application.catalogo.port.out.ServicoRepository;
+import com.aruw.oficina.application.shared.Pagina;
 import com.aruw.oficina.domain.catalogo.Servico;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -38,8 +38,9 @@ public class ServicoPersistenceAdapter implements ServicoRepository {
     }
 
     @Override
-    public List<Servico> findAll() {
-        return jpa.findAll().stream().map(ServicoPersistenceAdapter::paraDominio).toList();
+    public Pagina<Servico> listar(int pagina, int tamanho) {
+        return Paginacao.paraDominio(jpa.findAll(Paginacao.ordenadaPor("nome", pagina, tamanho)),
+                ServicoPersistenceAdapter::paraDominio);
     }
 
     @Override

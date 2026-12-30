@@ -23,7 +23,8 @@ Usar **PostgreSQL 16** como banco relacional, com:
   transação por AOP (`CasosDeUsoConfig`);
 - **Restrições no banco** como segunda linha de defesa: `UNIQUE` (documento, placa, código da peça),
   `CHECK (quantidade_estoque >= 0)` e chaves estrangeiras;
-- **Lock otimista** (`@Version`) nas entidades JPA do adaptador de persistência para evitar baixa dupla de estoque em aprovações concorrentes;
+- **Lock otimista** (`@Version`) nas entidades JPA do adaptador de persistência para evitar aprovação dupla da mesma OS;
+- **Bloqueio da linha da peça** (`SELECT ... FOR UPDATE`) durante a baixa, para que aprovações concorrentes esperem a vez;
 - **Índice `(status, criada_em)`** para a fila de atendimento e **pool de 10 conexões por réplica**, dimensionado para o HPA
   (6 réplicas × 10 cabem em `max_connections = 100`);
 - **Flyway** para versionar o esquema (`app/src/main/resources/db/migration`);

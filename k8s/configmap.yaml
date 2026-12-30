@@ -21,5 +21,5 @@ data:
     com.aruw.oficina.application.ordemservico.AbrirOrdemServicoService[abrir];
     com.aruw.oficina.application.ordemservico.ConducaoOrdemServicoService[iniciarDiagnostico,gerarOrcamento,finalizar,entregar];
     com.aruw.oficina.application.ordemservico.DecisaoOrcamentoService[aprovarPelaOficina,rejeitarPelaOficina,aprovarPeloCliente,rejeitarPeloCliente,registrarDecisaoExterna];
-    com.aruw.oficina.application.ordemservico.NotificacaoClienteService[notificarStatusAtual];
+    com.aruw.oficina.application.ordemservico.NotificacaoClienteService[notificarStatus];
     com.aruw.oficina.application.estoque.BaixaEstoque[baixarItensDa]

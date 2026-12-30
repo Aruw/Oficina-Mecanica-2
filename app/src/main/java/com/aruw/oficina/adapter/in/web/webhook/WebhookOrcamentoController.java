@@ -57,7 +57,8 @@ public class WebhookOrcamentoController {
     @PostMapping
     @Operation(summary = "Recebe a aprovação (APROVADO) ou recusa (RECUSADO) do orçamento enviada por sistema externo",
             description = "Idempotente: reenviar a mesma decisão responde 200 com jaProcessada=true. "
-                    + "Decisão diferente da já registrada responde 409.")
+                    + "Nos erros 409, o campo codigo informa o motivo: ORCAMENTO_JA_DECIDIDO (decisão diferente da já "
+                    + "registrada), ESTOQUE_INSUFICIENTE, STATUS_NAO_PERMITE ou ALTERACAO_CONCORRENTE (pode reenviar).")
     public Confirmacao receber(
             @Parameter(description = "sha256=<hex do HMAC-SHA256 do corpo>", required = true)
             @RequestHeader(name = "X-Assinatura", required = false) String assinatura,
@@ -76,6 +77,9 @@ public class WebhookOrcamentoController {
             notificacao = json.readValue(corpo, NotificacaoOrcamento.class);
         } catch (JsonProcessingException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Corpo da notificação não é um JSON válido", e);
+        }
+        if (notificacao == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Corpo da notificação está vazio");
         }
         Set<ConstraintViolation<NotificacaoOrcamento>> violacoes = validator.validate(notificacao);
         if (!violacoes.isEmpty()) {

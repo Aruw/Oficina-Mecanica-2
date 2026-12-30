@@ -3,11 +3,11 @@ package com.aruw.oficina.adapter.out.persistence;
 import com.aruw.oficina.adapter.out.persistence.entity.ClienteEntity;
 import com.aruw.oficina.adapter.out.persistence.jpa.ClienteJpaRepository;
 import com.aruw.oficina.application.cliente.port.out.ClienteRepository;
+import com.aruw.oficina.application.shared.Pagina;
 import com.aruw.oficina.domain.cliente.Cliente;
 import com.aruw.oficina.domain.shared.Documento;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -30,7 +30,8 @@ public class ClientePersistenceAdapter implements ClienteRepository {
         entity.setEmail(cliente.getEmail());
         entity.setTelefone(cliente.getTelefone());
         entity.setCriadoEm(cliente.getCriadoEm());
-        jpa.save(entity);
+        // Grava já: um cadastro simultâneo do mesmo documento é detectado aqui, antes das próximas regras
+        jpa.saveAndFlush(entity);
         return cliente;
     }
 
@@ -50,8 +51,9 @@ public class ClientePersistenceAdapter implements ClienteRepository {
     }
 
     @Override
-    public List<Cliente> findAll() {
-        return jpa.findAll().stream().map(ClientePersistenceAdapter::paraDominio).toList();
+    public Pagina<Cliente> listar(int pagina, int tamanho) {
+        return Paginacao.paraDominio(jpa.findAll(Paginacao.ordenadaPor("nome", pagina, tamanho)),
+                ClientePersistenceAdapter::paraDominio);
     }
 
     @Override

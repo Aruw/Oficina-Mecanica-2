@@ -64,6 +64,15 @@ class PecaTest {
     }
 
     @Test
+    void quantidadesExtremasNaoEstouramOSaldo() {
+        Peca peca = novaPeca(5, 0);
+        assertThat(peca.possuiDisponivel(1L + Integer.MAX_VALUE)).isFalse();
+        assertThatThrownBy(() -> peca.darEntrada(Integer.MAX_VALUE))
+                .isInstanceOf(DomainException.class).hasMessageContaining("saldo máximo");
+        assertThat(peca.getQuantidadeEstoque()).isEqualTo(5);
+    }
+
+    @Test
     void validaDadosObrigatorios() {
         BigDecimal preco = BigDecimal.ONE;
         assertThatThrownBy(() -> new Peca(" ", "n", null, TipoItemEstoque.PECA, preco, 0, 0)).hasMessageContaining("Código");

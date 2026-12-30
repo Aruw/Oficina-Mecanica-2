@@ -1,9 +1,9 @@
 package com.aruw.oficina.application.cliente.port.in;
 
 import com.aruw.oficina.application.cliente.ClienteCommand;
+import com.aruw.oficina.application.shared.Pagina;
 import com.aruw.oficina.domain.cliente.Cliente;
 
-import java.util.List;
 import java.util.UUID;
 
 public interface GerenciarClientesUseCase {
@@ -16,7 +16,7 @@ public interface GerenciarClientesUseCase {
 
     Cliente buscarPorDocumento(String documento);
 
-    List<Cliente> listar();
+    Pagina<Cliente> listar(int pagina, int tamanho);
 
     void remover(UUID id);
 }

@@ -64,6 +64,15 @@ public class RepositoriosEmMemoria {
             dados.remove(id.apply(item));
         }
 
+        public Pagina<T> listar(int pagina, int tamanho) {
+            return paginar(findAll(), pagina, tamanho);
+        }
+
+        Pagina<T> paginar(List<T> itens, int pagina, int tamanho) {
+            return new Pagina<>(itens.stream().skip((long) (pagina - 1) * tamanho).limit(tamanho).toList(), pagina,
+                    tamanho, itens.size());
+        }
+
         List<T> filtrar(Predicate<T> criterio) {
             return dados.values().stream().filter(criterio).toList();
         }
@@ -102,12 +111,12 @@ public class RepositoriosEmMemoria {
 
         @Override
         public boolean existsByClienteId(UUID clienteId) {
-            return !findByClienteId(clienteId).isEmpty();
+            return !filtrar(v -> v.pertenceA(clienteId)).isEmpty();
         }
 
         @Override
-        public List<Veiculo> findByClienteId(UUID clienteId) {
-            return filtrar(v -> v.pertenceA(clienteId));
+        public Pagina<Veiculo> listarPorCliente(UUID clienteId, int pagina, int tamanho) {
+            return paginar(filtrar(v -> v.pertenceA(clienteId)), pagina, tamanho);
         }
     }
 
@@ -123,6 +132,16 @@ public class RepositoriosEmMemoria {
         }
 
         @Override
+        public Optional<Peca> findByIdParaBaixa(UUID id) {
+            return findById(id);
+        }
+
+        @Override
+        public Pagina<Peca> listarAbaixoDoMinimo(int pagina, int tamanho) {
+            return paginar(filtrar(Peca::abaixoDoMinimo), pagina, tamanho);
+        }
+
+        @Override
         public boolean existsByCodigo(String codigo) {
             return !filtrar(p -> p.getCodigo().equals(codigo)).isEmpty();
         }
@@ -134,10 +153,10 @@ public class RepositoriosEmMemoria {
         }
 
         @Override
-        public List<MovimentacaoEstoque> findByPecaIdOrderByDataHoraDesc(UUID pecaId) {
-            return filtrar(m -> m.pecaId().equals(pecaId)).stream()
+        public Pagina<MovimentacaoEstoque> listarPorPeca(UUID pecaId, int pagina, int tamanho) {
+            return paginar(filtrar(m -> m.pecaId().equals(pecaId)).stream()
                     .sorted(Comparator.comparing(MovimentacaoEstoque::dataHora).reversed())
-                    .toList();
+                    .toList(), pagina, tamanho);
         }
     }
 
@@ -150,12 +169,7 @@ public class RepositoriosEmMemoria {
         public Pagina<OrdemServico> listarPorOrdemDeAtendimento(Collection<StatusOrdemServico> status, int pagina,
                                                                 int tamanho) {
             List<OrdemServico> fila = filtrar(os -> status.contains(os.getStatus()));
-            List<OrdemServico> itens = fila.stream()
-                    .sorted(OrdemServico.ORDEM_DE_ATENDIMENTO)
-                    .skip((long) (pagina - 1) * tamanho)
-                    .limit(tamanho)
-                    .toList();
-            return new Pagina<>(itens, pagina, tamanho, fila.size());
+            return paginar(fila.stream().sorted(OrdemServico.ORDEM_DE_ATENDIMENTO).toList(), pagina, tamanho);
         }
 
         @Override
@@ -169,8 +183,8 @@ public class RepositoriosEmMemoria {
         }
 
         @Override
-        public List<OrdemServico> findExecutadas() {
-            return filtrar(os -> os.tempoExecucao().isPresent());
+        public boolean existsEmAndamentoComPeca(UUID pecaId) {
+            return !filtrar(os -> os.getStatus().isEmAndamento() && os.quantidadeDaPeca(pecaId) > 0).isEmpty();
         }
     }
 }

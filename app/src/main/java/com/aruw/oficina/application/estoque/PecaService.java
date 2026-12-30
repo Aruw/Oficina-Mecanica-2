@@ -3,13 +3,14 @@ package com.aruw.oficina.application.estoque;
 import com.aruw.oficina.application.estoque.port.in.GerenciarEstoqueUseCase;
 import com.aruw.oficina.application.estoque.port.out.MovimentacaoEstoqueRepository;
 import com.aruw.oficina.application.estoque.port.out.PecaRepository;
+import com.aruw.oficina.application.ordemservico.port.out.OrdemServicoRepository;
 import com.aruw.oficina.application.shared.CasoDeUso;
+import com.aruw.oficina.application.shared.Pagina;
 import com.aruw.oficina.application.shared.SomenteLeitura;
 import com.aruw.oficina.domain.estoque.MovimentacaoEstoque;
 import com.aruw.oficina.domain.estoque.Peca;
 import com.aruw.oficina.domain.shared.DomainException;
 
-import java.util.List;
 import java.util.UUID;
 
 @CasoDeUso
@@ -17,10 +18,13 @@ public class PecaService implements GerenciarEstoqueUseCase {
 
     private final PecaRepository pecas;
     private final MovimentacaoEstoqueRepository movimentacoes;
+    private final OrdemServicoRepository ordens;
 
-    public PecaService(PecaRepository pecas, MovimentacaoEstoqueRepository movimentacoes) {
+    public PecaService(PecaRepository pecas, MovimentacaoEstoqueRepository movimentacoes,
+                       OrdemServicoRepository ordens) {
         this.pecas = pecas;
         this.movimentacoes = movimentacoes;
+        this.ordens = ordens;
     }
 
     @Override
@@ -60,20 +64,23 @@ public class PecaService implements GerenciarEstoqueUseCase {
 
     @Override
     @SomenteLeitura
-    public List<Peca> listar(boolean somenteAbaixoDoMinimo) {
-        List<Peca> todas = pecas.findAll();
-        return somenteAbaixoDoMinimo ? todas.stream().filter(Peca::abaixoDoMinimo).toList() : todas;
+    public Pagina<Peca> listar(boolean somenteAbaixoDoMinimo, int pagina, int tamanho) {
+        return somenteAbaixoDoMinimo ? pecas.listarAbaixoDoMinimo(pagina, tamanho) : pecas.listar(pagina, tamanho);
     }
 
     @Override
     @SomenteLeitura
-    public List<MovimentacaoEstoque> movimentacoes(UUID pecaId) {
+    public Pagina<MovimentacaoEstoque> movimentacoes(UUID pecaId, int pagina, int tamanho) {
         pecas.obter(pecaId);
-        return movimentacoes.findByPecaIdOrderByDataHoraDesc(pecaId);
+        return movimentacoes.listarPorPeca(pecaId, pagina, tamanho);
     }
 
     @Override
     public void remover(UUID id) {
-        pecas.delete(pecas.obter(id));
+        Peca peca = pecas.obter(id);
+        if (ordens.existsEmAndamentoComPeca(id)) {
+            throw new DomainException("Peça/insumo está em ordens de serviço em andamento e não pode ser removido");
+        }
+        pecas.delete(peca);
     }
 }
