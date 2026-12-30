@@ -26,16 +26,24 @@ class FilaEWebhookIT extends IntegrationTestSupport {
     private static final String FILTRO = "8c2f3a00-0000-4000-8000-000000000002";
 
     private String abrirOs() throws Exception {
+        return abrirOs(FILTRO);
+    }
+
+    private String abrirOs(String peca) throws Exception {
         Map<String, Object> corpo = Map.of(
                 "cliente", Map.of("documento", cpfAleatorio(), "nome", "Cliente IT", "email", "it@email.com"),
                 "veiculo", Map.of("placa", placaAleatoria(), "marca", "VW", "modelo", "Gol", "ano", 2018),
                 "servicos", List.of(Map.of("servicoId", TROCA_OLEO)),
-                "pecas", List.of(Map.of("pecaId", FILTRO, "quantidade", 1)));
+                "pecas", List.of(Map.of("pecaId", peca, "quantidade", 1)));
         return ler(postAdmin("/api/admin/ordens-servico", corpo).andExpect(status().isCreated())).get("id").asText();
     }
 
     private String aguardandoAprovacao() throws Exception {
-        String id = abrirOs();
+        return aguardandoAprovacao(FILTRO);
+    }
+
+    private String aguardandoAprovacao(String peca) throws Exception {
+        String id = abrirOs(peca);
         postAdmin("/api/admin/ordens-servico/" + id + "/diagnostico", null);
         postAdmin("/api/admin/ordens-servico/" + id + "/orcamento", null);
         return id;
@@ -142,7 +150,29 @@ class FilaEWebhookIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.orcamento.canalDecisao").value("NOTIFICACAO_EXTERNA"));
 
         String recusa = decisao(id, "RECUSADO");
-        webhook(recusa, assinar(recusa)).andExpect(status().isConflict());
+        webhook(recusa, assinar(recusa))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("ORCAMENTO_JA_DECIDIDO"));
+    }
+
+    @Test
+    void webhookInformaOMotivoDoConflito() throws Exception {
+        String peca = ler(postAdmin("/api/admin/pecas", Map.of("codigo", "WH-" + System.nanoTime(), "nome", "Última unidade",
+                "tipo", "PECA", "precoUnitario", 10, "quantidadeEstoque", 1, "estoqueMinimo", 0))).get("id").asText();
+        String primeira = aguardandoAprovacao(peca);
+        String segunda = aguardandoAprovacao(peca);
+        String semOrcamento = abrirOs(peca);
+        String aprovaPrimeira = decisao(primeira, "APROVADO");
+        String aprovaSegunda = decisao(segunda, "APROVADO");
+        String aprovaSemOrcamento = decisao(semOrcamento, "APROVADO");
+
+        webhook(aprovaPrimeira, assinar(aprovaPrimeira)).andExpect(status().isOk());
+        webhook(aprovaSegunda, assinar(aprovaSegunda))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("ESTOQUE_INSUFICIENTE"));
+        webhook(aprovaSemOrcamento, assinar(aprovaSemOrcamento))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("STATUS_NAO_PERMITE"));
     }
 
     @Test
@@ -163,8 +193,9 @@ class FilaEWebhookIT extends IntegrationTestSupport {
 
         String semDecisao = "{\"ordemServicoId\":\"" + id + "\"}";
         webhook(semDecisao, assinar(semDecisao)).andExpect(status().isBadRequest());
-        String naoJson = "nao-e-json";
-        webhook(naoJson, assinar(naoJson)).andExpect(status().isBadRequest());
+        for (String invalido : List.of("nao-e-json", "null")) {
+            webhook(invalido, assinar(invalido)).andExpect(status().isBadRequest());
+        }
         String inexistente = decisao("00000000-0000-0000-0000-000000000000", "APROVADO");
         webhook(inexistente, assinar(inexistente)).andExpect(status().isNotFound());
     }

@@ -62,7 +62,7 @@ flowchart LR
 | Mecânico           | Iniciar diagnóstico           | Ordem de Serviço | `StatusOrdemServicoAlterado` (→ Em diagnóstico) | Só a partir de Recebida                                                                                                                            |
 | Mecânico           | Incluir serviço               | Ordem de Serviço | Serviço incluído                                | Serviço deve estar ativo; preço é congelado                                                                                                        |
 | Mecânico           | Incluir peça/insumo           | Ordem de Serviço | Peça incluída                                   | Saldo deve cobrir a quantidade total na OS; preço congelado                                                                                        |
-| Mecânico           | Gerar orçamento               | Ordem de Serviço | `OrcamentoGerado`                               | Precisa de ao menos 1 item; status muda automaticamente para Aguardando aprovação; o e-mail ao cliente traz o valor e os links de aprovação/recusa |
+| Mecânico           | Gerar orçamento               | Ordem de Serviço | `OrcamentoGerado`                               | Precisa de ao menos 1 item; status muda automaticamente para Aguardando aprovação; o e-mail ao cliente traz o valor e a orientação para aprovar ou recusar |
 | Sistema (política) | Avisar o cliente              | —                | —                                               | A cada abertura e mudança de status, depois de a transação ser confirmada; só se o cliente tiver e-mail; falha no envio não desfaz a operação      |
 
 ---
@@ -163,7 +163,7 @@ Abrir OS · Iniciar diagnóstico · Incluir/Remover serviço · Incluir/Remover 
 ### Políticas
 1. OS sempre nasce **Recebida**.
 2. Itens só podem mudar em **Recebida** ou **Em diagnóstico**.
-3. Gerar orçamento ⇒ **Aguardando aprovação** + e-mail ao cliente com valor e links de decisão.
+3. Gerar orçamento ⇒ **Aguardando aprovação** + e-mail ao cliente com o valor do orçamento.
 4. Aprovar ⇒ baixa de estoque **atômica** + **Em execução**.
 5. Rejeitar ⇒ **Finalizada** sem execução e sem baixa.
 6. Saldo ≤ mínimo após baixa ⇒ alerta de reposição.

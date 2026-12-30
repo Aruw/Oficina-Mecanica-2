@@ -4,6 +4,7 @@ import com.aruw.oficina.application.cliente.port.in.GerenciarClientesUseCase;
 import com.aruw.oficina.application.cliente.port.out.ClienteRepository;
 import com.aruw.oficina.application.ordemservico.port.out.OrdemServicoRepository;
 import com.aruw.oficina.application.shared.CasoDeUso;
+import com.aruw.oficina.application.shared.Pagina;
 import com.aruw.oficina.application.shared.RecursoNaoEncontradoException;
 import com.aruw.oficina.application.shared.SomenteLeitura;
 import com.aruw.oficina.application.veiculo.port.out.VeiculoRepository;
@@ -11,7 +12,6 @@ import com.aruw.oficina.domain.cliente.Cliente;
 import com.aruw.oficina.domain.shared.Documento;
 import com.aruw.oficina.domain.shared.DomainException;
 
-import java.util.List;
 import java.util.UUID;
 
 @CasoDeUso
@@ -59,8 +59,8 @@ public class ClienteService implements GerenciarClientesUseCase {
 
     @Override
     @SomenteLeitura
-    public List<Cliente> listar() {
-        return clientes.findAll();
+    public Pagina<Cliente> listar(int pagina, int tamanho) {
+        return clientes.listar(pagina, tamanho);
     }
 
     @Override

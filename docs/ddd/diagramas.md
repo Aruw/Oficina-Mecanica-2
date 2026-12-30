@@ -287,7 +287,7 @@ sequenceDiagram
             Note over UC,OS: na aprovação, baixa o estoque na mesma transação
             WH-->>P: 200 jaProcessada = false
         else decisão diferente da registrada
-            WH-->>P: 409
+            WH-->>P: 409 ORCAMENTO_JA_DECIDIDO
         end
     end
 ```

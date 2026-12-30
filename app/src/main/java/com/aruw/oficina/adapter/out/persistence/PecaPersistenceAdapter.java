@@ -3,10 +3,10 @@ package com.aruw.oficina.adapter.out.persistence;
 import com.aruw.oficina.adapter.out.persistence.entity.PecaEntity;
 import com.aruw.oficina.adapter.out.persistence.jpa.PecaJpaRepository;
 import com.aruw.oficina.application.estoque.port.out.PecaRepository;
+import com.aruw.oficina.application.shared.Pagina;
 import com.aruw.oficina.domain.estoque.Peca;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -40,13 +40,25 @@ public class PecaPersistenceAdapter implements PecaRepository {
     }
 
     @Override
+    public Optional<Peca> findByIdParaBaixa(UUID id) {
+        return jpa.findByIdComBloqueio(id).map(PecaPersistenceAdapter::paraDominio);
+    }
+
+    @Override
     public boolean existsByCodigo(String codigo) {
         return jpa.existsByCodigo(codigo);
     }
 
     @Override
-    public List<Peca> findAll() {
-        return jpa.findAll().stream().map(PecaPersistenceAdapter::paraDominio).toList();
+    public Pagina<Peca> listar(int pagina, int tamanho) {
+        return Paginacao.paraDominio(jpa.findAll(Paginacao.ordenadaPor("codigo", pagina, tamanho)),
+                PecaPersistenceAdapter::paraDominio);
+    }
+
+    @Override
+    public Pagina<Peca> listarAbaixoDoMinimo(int pagina, int tamanho) {
+        return Paginacao.paraDominio(jpa.findAbaixoDoMinimo(Paginacao.ordenadaPor("codigo", pagina, tamanho)),
+                PecaPersistenceAdapter::paraDominio);
     }
 
     @Override

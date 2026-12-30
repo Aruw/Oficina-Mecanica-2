@@ -52,7 +52,7 @@ com.aruw.oficina
 │   └── ordemservico/
 │       ├── port/in/   AbrirOrdemServico, ConsultarOrdemServico, GerenciarItens, ConduzirOrdemServico,
 │       │              DecidirOrcamento, ConsultarMetricas, NotificarCliente
-│       ├── port/out/  OrdemServicoRepository, NotificadorCliente
+│       ├── port/out/  OrdemServicoRepository, MetricasRepository, NotificadorCliente
 │       ├── *Service   uma implementação coesa por porta
 │       ├── OrdensDeServico, InclusaoItens, MontadorDetalhe   (colaboradores compartilhados)
 │       └── modelos de leitura: OrdemServicoDetalhe, OrdemServicoResumo, SituacaoOrdemServico
@@ -87,7 +87,11 @@ com.aruw.oficina
   (um `Advisor` com `TransactionInterceptor`).
 - **Aprovação do orçamento** (oficina, cliente ou webhook): muda o status, baixa o estoque de cada peça e grava as
   movimentações na mesma transação — sem saldo, nada é gravado (HTTP 409).
-- Concorrência entre réplicas: `@Version` nas entidades JPA → `OptimisticLockingFailureException` → HTTP 409.
+- **Baixa de estoque simultânea:** a peça é bloqueada (`SELECT ... FOR UPDATE`) até o fim da transação, então aprovações
+  de OS diferentes com a mesma peça esperam a vez em vez de falhar. As peças são bloqueadas sempre na mesma ordem.
+- **Demais conflitos entre réplicas** (`@Version` ou cadastro duplicado): o caso de uso é repetido em uma transação nova,
+  até 5 vezes ([RepeticaoEmConflito](../app/src/main/java/com/aruw/oficina/infrastructure/config/RepeticaoEmConflito.java)).
+  Se o conflito persistir → HTTP 409.
 - Eventos de domínio são publicados após o `save` e tratados com `@TransactionalEventListener` (após o *commit*);
   o envio de e-mail é `@Async`.
 
@@ -104,11 +108,19 @@ continuam no banco (exclusão **lógica** da listagem) e seguem consultáveis po
 ### Webhook de aprovação
 `WebhookOrcamentoController` valida `X-Assinatura` (HMAC-SHA256 do corpo bruto, comparação em tempo constante) e
 chama `DecidirOrcamentoUseCase.registrarDecisaoExterna`. Repetir a mesma decisão retorna `jaProcessada=true` sem efeitos
-colaterais; decisão divergente → 409. O canal (`OFICINA`, `CLIENTE`, `NOTIFICACAO_EXTERNA`) fica registrado no orçamento.
+colaterais. Nos conflitos (409), o campo `codigo` diz o motivo: `ORCAMENTO_JA_DECIDIDO` (decisão divergente),
+`ESTOQUE_INSUFICIENTE`, `STATUS_NAO_PERMITE` ou `ALTERACAO_CONCORRENTE` (o parceiro pode reenviar). O canal (`OFICINA`, `CLIENTE`, `NOTIFICACAO_EXTERNA`) fica registrado no orçamento.
 
 ### Notificação de status por e-mail
 `OrdemServicoAberta`/`StatusOrdemServicoAlterado` → `NotificacaoStatusListener` (assíncrono) →
 `NotificacaoClienteService` → `NotificadorCliente` (SMTP real com `NOTIFICACAO_EMAIL_HABILITADO=true`, senão log).
+O aviso usa o status que veio no evento, e não o atual da OS: se ela avançar antes do envio, o cliente ainda recebe um
+e-mail correto para cada mudança. No e-mail do orçamento, o cliente é orientado a responder à
+oficina, que registra a decisão em `/api/admin/ordens-servico/{id}/orcamento`.
+
+### Listagens e tempo médio
+Clientes, veículos, serviços, peças e movimentações de estoque usam a mesma paginação da fila (`pagina`, `tamanho` e os
+cabeçalhos de totais). O tempo médio de execução é calculado pelo banco (`MetricasRepository`), sem carregar as OS na memória.
 
 ## Segurança
 
@@ -135,6 +147,8 @@ limites no [ADR 0004](adr/0004-observabilidade-opentelemetry-grafana.md).
 | *Rolling update* com `maxUnavailable: 0` | Deploy sem indisponibilidade |
 | Pool Hikari 10/réplica e `max_connections=100` | 6 réplicas × 10 conexões cabem no PostgreSQL |
 | Paginação no banco + índice `(status, criada_em)` + `default_batch_fetch_size` | Fila de atendimento eficiente com volume alto (sem N+1) |
+| Cadastros paginados e tempo médio calculado no banco | O uso de memória da API não cresce com o número de registros |
 | Notificação assíncrona após *commit* | Lentidão do SMTP não aumenta o tempo de resposta |
 | Webhook idempotente com HMAC | Parceiros externos podem reenviar notificações com segurança |
-| Lock otimista (`@Version`) | Duas réplicas não aprovam/baixam estoque da mesma OS em duplicidade |
+| Lock otimista (`@Version`) com repetição automática | Duas réplicas não aprovam/baixam estoque da mesma OS em duplicidade |
+| Bloqueio da peça durante a baixa | Aprovações simultâneas com a mesma peça são atendidas enquanto houver saldo |

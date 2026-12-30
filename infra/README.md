@@ -37,6 +37,9 @@ O esquema do banco é criado/migrado pela própria API (Flyway) na inicializaç�
 
 Exemplo: [terraform.tfvars.example](terraform.tfvars.example).
 
+As versões exatas dos providers ficam em [.terraform.lock.hcl](.terraform.lock.hcl), versionado para que o notebook e o
+pipeline usem as mesmas. Para atualizá-las: `terraform init -upgrade`.
+
 ## Como aplicar
 
 Pré-requisitos: Docker em execução, Terraform ≥ 1.6, kubectl.

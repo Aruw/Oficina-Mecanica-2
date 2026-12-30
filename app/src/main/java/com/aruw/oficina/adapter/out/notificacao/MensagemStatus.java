@@ -27,9 +27,7 @@ final class MensagemStatus {
         texto.append(" está agora com o status: ").append(n.statusDescricao()).append(".\n\n");
         if (n.aguardaAprovacao() && n.valorOrcamento() != null) {
             texto.append("Orçamento: ").append(NumberFormat.getCurrencyInstance(PT_BR).format(n.valorOrcamento()))
-                    .append("\nPara aprovar:  POST ").append(base).append("/orcamento/aprovacao")
-                    .append("\nPara recusar:  POST ").append(base).append("/orcamento/rejeicao")
-                    .append("\n(corpo: {\"documento\": \"seu CPF/CNPJ\"})\n\n");
+                    .append("\nPara aprovar ou recusar, responda a este e-mail ou fale com a oficina.\n\n");
         }
         texto.append("Acompanhe: GET ").append(base).append("/status?documento=<seu CPF/CNPJ>\n\n")
                 .append("Oficina Mecânica");

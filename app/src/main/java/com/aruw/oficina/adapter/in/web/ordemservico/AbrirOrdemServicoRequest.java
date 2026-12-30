@@ -3,6 +3,7 @@ package com.aruw.oficina.adapter.in.web.ordemservico;
 import com.aruw.oficina.adapter.in.web.validation.CpfOuCnpj;
 import com.aruw.oficina.adapter.in.web.validation.PlacaValida;
 import com.aruw.oficina.application.ordemservico.AbrirOrdemServicoCommand;
+import com.aruw.oficina.domain.ordemservico.ItemServico;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
@@ -18,8 +19,8 @@ public record AbrirOrdemServicoRequest(
         @NotNull @Valid ClienteOs cliente,
         @NotNull @Valid VeiculoOs veiculo,
         @Size(max = 1000) String descricaoProblema,
-        List<@Valid ItemServicoRequest> servicos,
-        List<@Valid ItemPecaRequest> pecas) {
+        List<@NotNull @Valid ItemServicoRequest> servicos,
+        List<@NotNull @Valid ItemPecaRequest> pecas) {
 
     public record ClienteOs(
             @NotBlank @CpfOuCnpj String documento,
@@ -35,7 +36,8 @@ public record AbrirOrdemServicoRequest(
             @Min(1900) @Max(2100) Integer ano) {
     }
 
-    public record ItemServicoRequest(@NotNull UUID servicoId, @Min(1) Integer quantidade) {
+    public record ItemServicoRequest(@NotNull UUID servicoId,
+                                     @Min(1) @Max(ItemServico.QUANTIDADE_MAXIMA) Integer quantidade) {
         int quantidadeOuUm() {
             return quantidade == null ? 1 : quantidade;
         }

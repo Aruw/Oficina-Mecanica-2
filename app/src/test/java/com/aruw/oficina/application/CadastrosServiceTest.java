@@ -11,6 +11,7 @@ import com.aruw.oficina.application.estoque.PecaService;
 import com.aruw.oficina.application.estoque.port.out.MovimentacaoEstoqueRepository;
 import com.aruw.oficina.application.estoque.port.out.PecaRepository;
 import com.aruw.oficina.application.ordemservico.port.out.OrdemServicoRepository;
+import com.aruw.oficina.application.shared.Pagina;
 import com.aruw.oficina.application.shared.RecursoNaoEncontradoException;
 import com.aruw.oficina.application.veiculo.VeiculoCommand;
 import com.aruw.oficina.application.veiculo.VeiculoService;
@@ -58,6 +59,11 @@ class CadastrosServiceTest {
     @Mock(answer = Answers.CALLS_REAL_METHODS) PecaRepository pecas;
     @Mock MovimentacaoEstoqueRepository movimentacoes;
 
+    @SafeVarargs
+    private static <T> Pagina<T> pagina(T... itens) {
+        return new Pagina<>(List.of(itens), 1, 20, itens.length);
+    }
+
     @Nested
     class Clientes {
 
@@ -74,12 +80,12 @@ class CadastrosServiceTest {
 
             when(clientes.findById(criado.getId())).thenReturn(Optional.of(criado));
             when(clientes.findByDocumentoValor("52998224725")).thenReturn(Optional.of(criado));
-            when(clientes.findAll()).thenReturn(List.of(criado));
+            when(clientes.listar(1, 20)).thenReturn(pagina(criado));
 
             assertThat(service.atualizar(criado.getId(), new ClienteCommand("Ana Maria", null, null, "1199")).getNome())
                     .isEqualTo("Ana Maria");
             assertThat(service.buscarPorDocumento("529.982.247-25")).isSameAs(criado);
-            assertThat(service.listar()).hasSize(1);
+            assertThat(service.listar(1, 20).itens()).containsExactly(criado);
 
             service.remover(criado.getId());
             verify(clientes).delete(criado);
@@ -130,13 +136,13 @@ class CadastrosServiceTest {
             VeiculoService service = service();
             Veiculo v = service.criar(new VeiculoCommand("abc-1234", "VW", "Gol", 2010, dono.getId()));
             when(veiculos.findById(v.getId())).thenReturn(Optional.of(v));
-            when(veiculos.findAll()).thenReturn(List.of(v));
-            when(veiculos.findByClienteId(dono.getId())).thenReturn(List.of(v));
+            when(veiculos.listar(1, 20)).thenReturn(pagina(v));
+            when(veiculos.listarPorCliente(dono.getId(), 1, 20)).thenReturn(pagina(v));
 
             assertThat(service.atualizar(v.getId(), new VeiculoCommand("ABC1234", "VW", "Gol G5", 2011, dono.getId())).getModelo())
                     .isEqualTo("Gol G5");
-            assertThat(service.listar(null)).hasSize(1);
-            assertThat(service.listar(dono.getId())).hasSize(1);
+            assertThat(service.listar(null, 1, 20).itens()).containsExactly(v);
+            assertThat(service.listar(dono.getId(), 1, 20).itens()).containsExactly(v);
 
             service.remover(v.getId());
             verify(veiculos).delete(v);
@@ -171,13 +177,13 @@ class CadastrosServiceTest {
             Servico s = service.criar(new ServicoCommand("Alinhamento", null, BigDecimal.TEN, 30, null));
             assertThat(s.isAtivo()).isTrue();
             when(servicos.findById(s.getId())).thenReturn(Optional.of(s));
-            when(servicos.findAll()).thenReturn(List.of(s));
+            when(servicos.listar(1, 20)).thenReturn(pagina(s));
 
             assertThat(service.atualizar(s.getId(), new ServicoCommand("Alinhamento 3D", null, BigDecimal.TEN, 40, false)).isAtivo())
                     .isFalse();
             assertThat(service.atualizar(s.getId(), new ServicoCommand("Alinhamento 3D", null, BigDecimal.TEN, 40, true)).isAtivo())
                     .isTrue();
-            assertThat(service.listar()).hasSize(1);
+            assertThat(service.listar(1, 20).itens()).containsExactly(s);
             service.remover(s.getId());
             verify(servicos).delete(s);
 
@@ -191,7 +197,7 @@ class CadastrosServiceTest {
 
         PecaService service() {
             when(pecas.save(any())).thenAnswer(i -> i.getArgument(0));
-            return new PecaService(pecas, movimentacoes);
+            return new PecaService(pecas, movimentacoes, ordens);
         }
 
         @Test
@@ -208,16 +214,16 @@ class CadastrosServiceTest {
             assertThat(captor.getAllValues()).extracting(MovimentacaoEstoque::tipo)
                     .containsExactly(MovimentacaoEstoque.Tipo.ENTRADA, MovimentacaoEstoque.Tipo.ENTRADA);
 
-            when(pecas.findAll()).thenReturn(List.of(p));
-            assertThat(service.listar(true)).containsExactly(p);
-            assertThat(service.listar(false)).containsExactly(p);
+            when(pecas.listar(1, 20)).thenReturn(pagina(p));
+            when(pecas.listarAbaixoDoMinimo(1, 20)).thenReturn(Pagina.vazia(1, 20));
+            assertThat(service.listar(false, 1, 20).itens()).containsExactly(p);
+            assertThat(service.listar(true, 1, 20).itens()).isEmpty();
             assertThat(service.buscar(p.getId())).isSameAs(p);
-            service.movimentacoes(p.getId());
-            verify(movimentacoes).findByPecaIdOrderByDataHoraDesc(p.getId());
+            service.movimentacoes(p.getId(), 2, 10);
+            verify(movimentacoes).listarPorPeca(p.getId(), 2, 10);
 
             service.atualizar(p.getId(), new PecaCommand("x", "Filtro novo", null, TipoItemEstoque.PECA, BigDecimal.ONE, 0, 1));
             assertThat(p.getNome()).isEqualTo("Filtro novo");
-            assertThat(service.listar(true)).isEmpty();
             service.remover(p.getId());
             verify(pecas).delete(p);
         }
@@ -232,6 +238,18 @@ class CadastrosServiceTest {
             PecaCommand codigoDuplicado = new PecaCommand("dup", "Item", null, TipoItemEstoque.INSUMO, BigDecimal.ONE, 0, 0);
             assertThatThrownBy(() -> service.criar(codigoDuplicado))
                     .isInstanceOf(DomainException.class);
+        }
+
+        @Test
+        void naoRemovePecaDeOsEmAndamento() {
+            PecaService service = service();
+            Peca peca = service.criar(new PecaCommand("uso", "Em uso", null, TipoItemEstoque.PECA, BigDecimal.ONE, 1, 0));
+            UUID idPeca = peca.getId();
+            when(pecas.findById(idPeca)).thenReturn(Optional.of(peca));
+            when(ordens.existsEmAndamentoComPeca(idPeca)).thenReturn(true);
+            assertThatThrownBy(() -> service.remover(idPeca))
+                    .isInstanceOf(DomainException.class).hasMessageContaining("em andamento");
+            verify(pecas, never()).delete(any());
         }
 
         @Test

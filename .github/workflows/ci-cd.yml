@@ -39,6 +39,15 @@ jobs:
   build-testes:
     name: Build e testes automatizados
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: oficina
+          POSTGRES_USER: oficina
+          POSTGRES_PASSWORD: teste
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U oficina" --health-interval 5s --health-timeout 5s --health-retries 10
     defaults:
       run:
         working-directory: app
@@ -58,6 +67,14 @@ jobs:
 
       - name: Testes (unitários, integração e arquitetura) + cobertura mínima de 80%
         run: mvn -B verify
+
+      # O verify usa H2; aqui os mesmos testes confirmam bloqueios e concorrência no banco usado em produção.
+      - name: Testes de integração no PostgreSQL
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/oficina
+          SPRING_DATASOURCE_USERNAME: oficina
+          SPRING_DATASOURCE_PASSWORD: teste
+        run: mvn -B test -Dtest='**/*IT' -Dsurefire.failIfNoSpecifiedTests=false
 
       - name: Resumo
         if: always()
@@ -245,20 +262,21 @@ jobs:
           kubectl -n "$NAMESPACE" rollout status deployment/oficina-mailpit --timeout=120s
 
       - name: Smoke test da API
+        shell: bash   # liga o pipefail: sem ele, "curl | jq" esconde a falha do curl
         env:
           ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME || 'admin' }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD || 'admin123' }}
         run: |
-          for _ in $(seq 1 30); do curl -fs "$API/actuator/health/readiness" && break; sleep 5; done
-          TOKEN=$(curl -fs -X POST "$API/api/auth/login" -H 'Content-Type: application/json' \
-            -d "{\"username\":\"$ADMIN_USERNAME\",\"password\":\"$ADMIN_PASSWORD\"}" | jq -r .accessToken)
-          OS=$(curl -fs -X POST "$API/api/admin/ordens-servico" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+          curl -fsS --retry 30 --retry-delay 5 --retry-all-errors "$API/actuator/health/readiness"; echo
+          TOKEN=$(curl -fsS -X POST "$API/api/auth/login" -H 'Content-Type: application/json' \
+            -d "{\"username\":\"$ADMIN_USERNAME\",\"password\":\"$ADMIN_PASSWORD\"}" | jq -er .accessToken)
+          OS=$(curl -fsS -X POST "$API/api/admin/ordens-servico" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
             -d '{"cliente":{"documento":"52998224725","nome":"Smoke Test","email":"smoke@exemplo.com"},
                  "veiculo":{"placa":"CIC1D23","marca":"Fiat","modelo":"Uno","ano":2020},
-                 "servicos":[{"servicoId":"7b1e2f00-0000-4000-8000-000000000001"}]}' | jq -r .id)
+                 "servicos":[{"servicoId":"7b1e2f00-0000-4000-8000-000000000001"}]}' | jq -er .id)
           echo "OS aberta: $OS"
-          curl -fs "$API/api/admin/ordens-servico/$OS/status" -H "Authorization: Bearer $TOKEN" | jq .
-          curl -fs "$API/api/admin/ordens-servico" -H "Authorization: Bearer $TOKEN" | jq length
+          curl -fsS "$API/api/admin/ordens-servico/$OS/status" -H "Authorization: Bearer $TOKEN" | jq .
+          curl -fsS "$API/api/admin/ordens-servico" -H "Authorization: Bearer $TOKEN" | jq length
 
       - name: Teste de carga (k6) e escalabilidade automática (HPA)
         if: github.event_name == 'workflow_dispatch' && inputs.teste_carga

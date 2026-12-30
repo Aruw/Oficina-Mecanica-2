@@ -1,9 +1,9 @@
 package com.aruw.oficina.application.veiculo.port.in;
 
+import com.aruw.oficina.application.shared.Pagina;
 import com.aruw.oficina.application.veiculo.VeiculoCommand;
 import com.aruw.oficina.domain.veiculo.Veiculo;
 
-import java.util.List;
 import java.util.UUID;
 
 public interface GerenciarVeiculosUseCase {
@@ -14,7 +14,7 @@ public interface GerenciarVeiculosUseCase {
 
     Veiculo buscar(UUID id);
 
-    List<Veiculo> listar(UUID clienteId);
+    Pagina<Veiculo> listar(UUID clienteId, int pagina, int tamanho);
 
     void remover(UUID id);
 }

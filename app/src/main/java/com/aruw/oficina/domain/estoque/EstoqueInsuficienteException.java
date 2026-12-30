@@ -4,7 +4,7 @@ import com.aruw.oficina.domain.shared.DomainException;
 
 public class EstoqueInsuficienteException extends DomainException {
 
-    public EstoqueInsuficienteException(String codigo, int disponivel, int solicitado) {
+    public EstoqueInsuficienteException(String codigo, int disponivel, long solicitado) {
         super("Estoque insuficiente para o item " + codigo + ": disponível " + disponivel + ", solicitado " + solicitado);
     }
 }

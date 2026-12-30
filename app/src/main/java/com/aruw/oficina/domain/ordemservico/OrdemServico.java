@@ -108,8 +108,8 @@ public class OrdemServico extends AggregateRoot {
         }
     }
 
-    public int quantidadeDaPeca(UUID pecaId) {
-        return itensPeca.stream().filter(i -> i.pecaId().equals(pecaId)).mapToInt(ItemPeca::quantidade).sum();
+    public long quantidadeDaPeca(UUID pecaId) {
+        return itensPeca.stream().filter(i -> i.pecaId().equals(pecaId)).mapToLong(ItemPeca::quantidade).sum();
     }
 
     private void exigirItensEditaveis() {
@@ -167,7 +167,10 @@ public class OrdemServico extends AggregateRoot {
     }
 
     private void exigirOrcamentoAguardandoDecisao() {
-        if (status != StatusOrdemServico.AGUARDANDO_APROVACAO || orcamento == null || !orcamento.isPendente()) {
+        if (orcamento != null && !orcamento.isPendente()) {
+            throw new OrcamentoJaDecididoException(orcamento.situacao());
+        }
+        if (status != StatusOrdemServico.AGUARDANDO_APROVACAO || orcamento == null) {
             throw new TransicaoStatusInvalidaException("Não há orçamento aguardando aprovação nesta OS (status atual: "
                     + status.getDescricao() + ")");
         }
