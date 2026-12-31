@@ -9,7 +9,7 @@
 
 Back-end da Fase 2 do curso **SOAT — Software Architecture (FIAP)**.
 
-> 📹 **Vídeo da entrega:** `<COLE AQUI O LINK DO YOUTUBE/VIMEO>`
+> 📹 **Vídeo da entrega:** https://youtu.be/P-IYiUuAXe0
 > 🧭 **Documentação DDD:** [docs/ddd](docs/ddd/README.md) · [Board no Miro (Fase 1)](https://miro.com/app/board/uXjVEToLmPQ=/)
 
 ## Identificação
