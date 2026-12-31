@@ -3,6 +3,7 @@ package com.aruw.oficina.application.veiculo;
 import com.aruw.oficina.application.cliente.port.out.ClienteRepository;
 import com.aruw.oficina.application.ordemservico.port.out.OrdemServicoRepository;
 import com.aruw.oficina.application.shared.CasoDeUso;
+import com.aruw.oficina.application.shared.Pagina;
 import com.aruw.oficina.application.shared.RecursoNaoEncontradoException;
 import com.aruw.oficina.application.shared.SomenteLeitura;
 import com.aruw.oficina.application.veiculo.port.in.GerenciarVeiculosUseCase;
@@ -11,7 +12,6 @@ import com.aruw.oficina.domain.shared.DomainException;
 import com.aruw.oficina.domain.shared.Placa;
 import com.aruw.oficina.domain.veiculo.Veiculo;
 
-import java.util.List;
 import java.util.UUID;
 
 @CasoDeUso
@@ -53,8 +53,10 @@ public class VeiculoService implements GerenciarVeiculosUseCase {
 
     @Override
     @SomenteLeitura
-    public List<Veiculo> listar(UUID clienteId) {
-        return clienteId == null ? veiculos.findAll() : veiculos.findByClienteId(clienteId);
+    public Pagina<Veiculo> listar(UUID clienteId, int pagina, int tamanho) {
+        return clienteId == null
+                ? veiculos.listar(pagina, tamanho)
+                : veiculos.listarPorCliente(clienteId, pagina, tamanho);
     }
 
     @Override

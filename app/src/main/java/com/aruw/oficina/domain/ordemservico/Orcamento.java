@@ -1,5 +1,6 @@
 package com.aruw.oficina.domain.ordemservico;
 
+import com.aruw.oficina.domain.shared.Dinheiro;
 import com.aruw.oficina.domain.shared.DomainException;
 
 import java.math.BigDecimal;
@@ -9,8 +10,14 @@ public record Orcamento(BigDecimal valorServicos, BigDecimal valorPecas, BigDeci
                         SituacaoOrcamento situacao, Instant decididoEm, String observacao,
                         CanalDecisao canalDecisao) {
 
+    public static final BigDecimal VALOR_MAXIMO = Dinheiro.MAXIMO;
+
     public static Orcamento gerar(BigDecimal valorServicos, BigDecimal valorPecas) {
-        return new Orcamento(valorServicos, valorPecas, valorServicos.add(valorPecas), Instant.now(),
+        BigDecimal valorTotal = valorServicos.add(valorPecas);
+        if (valorTotal.compareTo(VALOR_MAXIMO) > 0) {
+            throw new DomainException("Valor do orçamento excede o máximo permitido (R$ " + VALOR_MAXIMO + ")");
+        }
+        return new Orcamento(valorServicos, valorPecas, valorTotal, Instant.now(),
                 SituacaoOrcamento.PENDENTE, null, null, null);
     }
 

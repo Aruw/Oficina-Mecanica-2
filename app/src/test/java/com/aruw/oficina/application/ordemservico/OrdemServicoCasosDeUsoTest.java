@@ -182,7 +182,7 @@ class OrdemServicoCasosDeUsoTest {
             assertThat(aprovada.status()).isEqualTo(StatusOrdemServico.EM_EXECUCAO);
             assertThat(aprovada.orcamento().canalDecisao()).isEqualTo(CanalDecisao.OFICINA);
             assertThat(peca.getQuantidadeEstoque()).isEqualTo(1);
-            assertThat(repo.movimentacoes.findByPecaIdOrderByDataHoraDesc(peca.getId()))
+            assertThat(repo.movimentacoes.listarPorPeca(peca.getId(), 1, 20).itens())
                     .extracting(MovimentacaoEstoque::tipo).containsExactly(MovimentacaoEstoque.Tipo.SAIDA);
             assertThat(repo.eventosPublicados).hasAtLeastOneElementOfType(EstoqueAbaixoDoMinimo.class);
 
@@ -348,9 +348,9 @@ class OrdemServicoCasosDeUsoTest {
     class Notificacao {
 
         @Test
-        void enviaStatusAtualComValorQuandoAguardaAprovacao() {
+        void enviaOValorQuandoAguardaAprovacao() {
             UUID id = osAguardandoAprovacao(1);
-            notificacao.notificarStatusAtual(id);
+            notificacao.notificarStatus(id, StatusOrdemServico.AGUARDANDO_APROVACAO);
             assertThat(notificacoes).singleElement().satisfies(n -> {
                 assertThat(n.email()).isEqualTo("maria@email.com");
                 assertThat(n.placa()).isEqualTo("ABC1D23");
@@ -361,13 +361,27 @@ class OrdemServicoCasosDeUsoTest {
         }
 
         @Test
+        void avisaOStatusDaMudancaMesmoQueAOsJaTenhaAvancado() {
+            UUID id = osAguardandoAprovacao(1);
+            decisao.aprovarPelaOficina(id);
+
+            notificacao.notificarStatus(id, StatusOrdemServico.EM_DIAGNOSTICO);
+            notificacao.notificarStatus(id, StatusOrdemServico.AGUARDANDO_APROVACAO);
+
+            assertThat(notificacoes).extracting(NotificacaoStatus::status)
+                    .containsExactly(StatusOrdemServico.EM_DIAGNOSTICO, StatusOrdemServico.AGUARDANDO_APROVACAO);
+            assertThat(notificacoes.getFirst().valorOrcamento()).isNull();
+            assertThat(notificacoes.getLast().valorOrcamento()).isEqualByComparingTo("125.00");
+        }
+
+        @Test
         void naoEnviaValorForaDaAprovacaoNemParaClienteSemEmail() {
             UUID id = abertura.abrir(comando(CPF, "ABC1D23", null, null, 1)).id();
-            notificacao.notificarStatusAtual(id);
+            notificacao.notificarStatus(id, StatusOrdemServico.RECEBIDA);
             assertThat(notificacoes.getFirst().valorOrcamento()).isNull();
 
             UUID semEmail = abertura.abrir(comando("11144477735", "XYZ1234", "Sem Email", 2020, 1)).id();
-            notificacao.notificarStatusAtual(semEmail);
+            notificacao.notificarStatus(semEmail, StatusOrdemServico.RECEBIDA);
             assertThat(notificacoes).hasSize(1);
         }
     }

@@ -61,7 +61,7 @@ O lock otimista (`@Version`) fica nas entidades JPA do adaptador de persistênci
 | Fila de atendimento e canal da decisão                                   | `OrdemServicoFase2Test`           |
 | Estoque nunca negativo / alerta de mínimo                                | `PecaTest`                        |
 | Abertura de OS, baixa de estoque, decisão pelos três canais, notificação | `OrdemServicoCasosDeUsoTest`      |
-| Tempo médio de execução                                                  | `MetricasServiceTest`             |
+| Tempo médio de execução                                                  | `ListagensEMetricasIT`            |
 | Assinatura do webhook                                                    | `VerificadorAssinaturaTest`       |
 | Conteúdo do e-mail                                                       | `EmailNotificadorClienteTest`     |
 | Domínio e aplicação sem dependência de frameworks                        | `ArquiteturaHexagonalTest`        |

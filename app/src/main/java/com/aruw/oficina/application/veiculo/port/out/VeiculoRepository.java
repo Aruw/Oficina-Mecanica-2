@@ -1,9 +1,9 @@
 package com.aruw.oficina.application.veiculo.port.out;
 
+import com.aruw.oficina.application.shared.Pagina;
 import com.aruw.oficina.application.shared.RecursoNaoEncontradoException;
 import com.aruw.oficina.domain.veiculo.Veiculo;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,9 +19,9 @@ public interface VeiculoRepository {
 
     boolean existsByClienteId(UUID clienteId);
 
-    List<Veiculo> findByClienteId(UUID clienteId);
+    Pagina<Veiculo> listar(int pagina, int tamanho);
 
-    List<Veiculo> findAll();
+    Pagina<Veiculo> listarPorCliente(UUID clienteId, int pagina, int tamanho);
 
     void delete(Veiculo veiculo);
 

@@ -2,10 +2,10 @@ package com.aruw.oficina.domain.estoque;
 
 import com.aruw.oficina.domain.estoque.evento.EstoqueAbaixoDoMinimo;
 import com.aruw.oficina.domain.shared.AggregateRoot;
+import com.aruw.oficina.domain.shared.Dinheiro;
 import com.aruw.oficina.domain.shared.DomainException;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -62,21 +62,22 @@ public class Peca extends AggregateRoot {
         if (tipo == null) {
             throw new DomainException("Tipo (PECA ou INSUMO) é obrigatório");
         }
-        if (precoUnitario == null || precoUnitario.signum() < 0) {
-            throw new DomainException("Preço unitário deve ser maior ou igual a zero");
-        }
+        BigDecimal precoValidado = Dinheiro.validarPreco(precoUnitario, "Preço unitário");
         if (estoqueMinimo < 0) {
             throw new DomainException("Estoque mínimo não pode ser negativo");
         }
         this.nome = nome.trim();
         this.descricao = descricao;
         this.tipo = tipo;
-        this.precoUnitario = precoUnitario.setScale(2, RoundingMode.HALF_EVEN);
+        this.precoUnitario = precoValidado;
         this.estoqueMinimo = estoqueMinimo;
     }
 
     public void darEntrada(int quantidade) {
         validarQuantidade(quantidade);
+        if (quantidade > Integer.MAX_VALUE - quantidadeEstoque) {
+            throw new DomainException("Entrada excede o saldo máximo de estoque");
+        }
         this.quantidadeEstoque += quantidade;
     }
 
@@ -91,7 +92,7 @@ public class Peca extends AggregateRoot {
         }
     }
 
-    public boolean possuiDisponivel(int quantidade) {
+    public boolean possuiDisponivel(long quantidade) {
         return quantidadeEstoque >= quantidade;
     }
 

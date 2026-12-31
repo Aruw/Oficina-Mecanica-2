@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Configuration;
         title = "Oficina Mecânica — API",
         version = "2.0.0",
         description = """
-                Sistema Integrado de Atendimento e Execução de Serviços — Fase 2 (Clean Architecture, K8s, IaC).
+                Sistema Integrado de Atendimento e Execução de Serviços — Fase 2 (Arquitetura Hexagonal, K8s, IaC).
 
                 1. Obtenha um token em **POST /api/auth/login**;
                 2. Clique em **Authorize** e informe o token;

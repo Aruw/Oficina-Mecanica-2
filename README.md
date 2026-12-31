@@ -188,7 +188,7 @@ cd app
 mvn verify
 ```
 
-Executa **128 testes** (unitários, de integração e de arquitetura) e exige **cobertura mínima de 80%** em `domain` e
+Executa **157 testes** (unitários, de integração e de arquitetura) e exige **cobertura mínima de 80%** em `domain` e
 `application`. A cobertura atual é de 100% das linhas nas duas camadas.
 
 ## Documentação da API
@@ -202,7 +202,7 @@ Principais rotas:
 | Método | Rota | Descrição |
 |---|---|---|
 | POST | `/api/auth/login` | Obtém o token JWT |
-| CRUD | `/api/admin/clientes`, `/veiculos`, `/servicos`, `/pecas` | Gestão administrativa |
+| CRUD | `/api/admin/clientes`, `/veiculos`, `/servicos`, `/pecas` | Gestão administrativa, com listas paginadas |
 | POST | `/api/admin/ordens-servico` | Abre OS |
 | GET | `/api/admin/ordens-servico?pagina=1&tamanho=20` | Fila de atendimento, paginada |
 | GET | `/api/admin/ordens-servico/{id}/status` | Status da OS |
@@ -270,9 +270,9 @@ As seis réplicas da API durante a carga, junto com o banco, o Mailpit e o Grafa
 
 ### E-mail ao cliente
 
-O orçamento enviado ao cliente, com o valor e os links para aprovar ou recusar.
+O orçamento enviado ao cliente, com o valor e a orientação para aprovar ou recusar.
 
-![E-mail ao cliente com o valor do orçamento e os links para aprovar ou recusar](docs/imagens/mailpit-orcamento.png)
+![E-mail ao cliente com o valor do orçamento e a orientação para aprovar ou recusar](docs/imagens/mailpit-orcamento.png)
 
 ### Documentação da API
 

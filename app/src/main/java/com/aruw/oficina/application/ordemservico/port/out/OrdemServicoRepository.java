@@ -6,7 +6,6 @@ import com.aruw.oficina.domain.ordemservico.OrdemServico;
 import com.aruw.oficina.domain.ordemservico.StatusOrdemServico;
 
 import java.util.Collection;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,7 +21,7 @@ public interface OrdemServicoRepository {
 
     boolean existsByVeiculoId(UUID veiculoId);
 
-    List<OrdemServico> findExecutadas();
+    boolean existsEmAndamentoComPeca(UUID pecaId);
 
     default OrdemServico obter(UUID id) {
         return findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Ordem de serviço", id));

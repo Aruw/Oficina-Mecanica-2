@@ -3,6 +3,8 @@ package com.aruw.oficina.integration;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -142,6 +144,13 @@ class OrdemServicoFluxoIT extends IntegrationTestSupport {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.campos['cliente.documento']").exists())
                 .andExpect(jsonPath("$.campos['veiculo.placa']").exists());
+        for (String lista : List.of("servicos", "pecas")) {
+            Map<String, Object> comItemNulo = new HashMap<>(novaOs(cpfAleatorio(), placaAleatoria(), 1));
+            comItemNulo.put(lista, Collections.singletonList(null));
+            postAdmin("/api/admin/ordens-servico", comItemNulo)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.campos['" + lista + "[0]']").exists());
+        }
         getAdmin("/api/admin/ordens-servico/00000000-0000-0000-0000-000000000000").andExpect(status().isNotFound());
         getAdmin("/api/admin/ordens-servico/nao-e-uuid").andExpect(status().isBadRequest());
     }

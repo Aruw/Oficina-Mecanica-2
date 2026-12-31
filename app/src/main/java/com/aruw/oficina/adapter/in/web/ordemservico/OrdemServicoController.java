@@ -1,5 +1,6 @@
 package com.aruw.oficina.adapter.in.web.ordemservico;
 
+import com.aruw.oficina.adapter.in.web.RespostaPaginada;
 import com.aruw.oficina.adapter.in.web.ordemservico.AbrirOrdemServicoRequest.ItemPecaRequest;
 import com.aruw.oficina.adapter.in.web.ordemservico.AbrirOrdemServicoRequest.ItemServicoRequest;
 import com.aruw.oficina.application.ordemservico.OrdemServicoDetalhe;
@@ -12,7 +13,6 @@ import com.aruw.oficina.application.ordemservico.port.in.ConsultarMetricasUseCas
 import com.aruw.oficina.application.ordemservico.port.in.ConsultarOrdemServicoUseCase;
 import com.aruw.oficina.application.ordemservico.port.in.DecidirOrcamentoUseCase;
 import com.aruw.oficina.application.ordemservico.port.in.GerenciarItensOrdemServicoUseCase;
-import com.aruw.oficina.application.shared.Pagina;
 import com.aruw.oficina.domain.ordemservico.StatusOrdemServico;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -84,11 +84,7 @@ public class OrdemServicoController {
             @RequestParam(defaultValue = "1") @Min(1) @Max(1_000_000) int pagina,
             @Parameter(description = "OS por página, até 100")
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int tamanho) {
-        Pagina<OrdemServicoResumo> fila = consulta.listarFilaDeAtendimento(status, pagina, tamanho);
-        return ResponseEntity.ok()
-                .header("X-Total-Count", String.valueOf(fila.totalItens()))
-                .header("X-Total-Pages", String.valueOf(fila.totalPaginas()))
-                .body(fila.itens());
+        return RespostaPaginada.de(consulta.listarFilaDeAtendimento(status, pagina, tamanho));
     }
 
     @GetMapping("/{id}")

@@ -2,12 +2,12 @@ package com.aruw.oficina.adapter.out.persistence;
 
 import com.aruw.oficina.adapter.out.persistence.entity.VeiculoEntity;
 import com.aruw.oficina.adapter.out.persistence.jpa.VeiculoJpaRepository;
+import com.aruw.oficina.application.shared.Pagina;
 import com.aruw.oficina.application.veiculo.port.out.VeiculoRepository;
 import com.aruw.oficina.domain.shared.Placa;
 import com.aruw.oficina.domain.veiculo.Veiculo;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -30,7 +30,8 @@ public class VeiculoPersistenceAdapter implements VeiculoRepository {
         entity.setAno(veiculo.getAno());
         entity.setClienteId(veiculo.getClienteId());
         entity.setCriadoEm(veiculo.getCriadoEm());
-        jpa.save(entity);
+        // Grava já: um cadastro simultâneo do mesmo veículo é detectado aqui, antes das próximas regras
+        jpa.saveAndFlush(entity);
         return veiculo;
     }
 
@@ -55,13 +56,15 @@ public class VeiculoPersistenceAdapter implements VeiculoRepository {
     }
 
     @Override
-    public List<Veiculo> findByClienteId(UUID clienteId) {
-        return jpa.findByClienteId(clienteId).stream().map(VeiculoPersistenceAdapter::paraDominio).toList();
+    public Pagina<Veiculo> listar(int pagina, int tamanho) {
+        return Paginacao.paraDominio(jpa.findAll(Paginacao.ordenadaPor("placa", pagina, tamanho)),
+                VeiculoPersistenceAdapter::paraDominio);
     }
 
     @Override
-    public List<Veiculo> findAll() {
-        return jpa.findAll().stream().map(VeiculoPersistenceAdapter::paraDominio).toList();
+    public Pagina<Veiculo> listarPorCliente(UUID clienteId, int pagina, int tamanho) {
+        return Paginacao.paraDominio(jpa.findByClienteId(clienteId, Paginacao.ordenadaPor("placa", pagina, tamanho)),
+                VeiculoPersistenceAdapter::paraDominio);
     }
 
     @Override

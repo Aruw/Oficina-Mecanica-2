@@ -126,7 +126,7 @@ O job *Análise estática* do workflow 🔨 Develop envia o código e a cobertur
 ([como configurar](../processo/github.md#sonarqube-cloud-gratuito-para-repositórios-públicos)). **Ainda não há medição da
 Fase 2.**
 
-No build, os 128 testes passam e a cobertura mínima de 80% em `domain` + `application` é verificada pelo JaCoCo.
+No build, os 157 testes passam e a cobertura mínima de 80% em `domain` + `application` é verificada pelo JaCoCo.
 
 ## Histórico — Fase 1 (16/10/2026)
 

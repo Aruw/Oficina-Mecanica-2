@@ -1,9 +1,9 @@
 package com.aruw.oficina.application.catalogo.port.in;
 
 import com.aruw.oficina.application.catalogo.ServicoCommand;
+import com.aruw.oficina.application.shared.Pagina;
 import com.aruw.oficina.domain.catalogo.Servico;
 
-import java.util.List;
 import java.util.UUID;
 
 public interface GerenciarServicosUseCase {
@@ -14,7 +14,7 @@ public interface GerenciarServicosUseCase {
 
     Servico buscar(UUID id);
 
-    List<Servico> listar();
+    Pagina<Servico> listar(int pagina, int tamanho);
 
     void remover(UUID id);
 }

@@ -82,8 +82,7 @@ public class OrdemServicoPersistenceAdapter implements OrdemServicoRepository {
                                                             int tamanho) {
         Page<OrdemServicoEntity> resultado = jpa.findAll(porOrdemDeAtendimento(status),
                 PageRequest.of(pagina - 1, tamanho));
-        return new Pagina<>(resultado.map(OrdemServicoPersistenceAdapter::paraDominio).getContent(), pagina, tamanho,
-                resultado.getTotalElements());
+        return Paginacao.paraDominio(resultado, OrdemServicoPersistenceAdapter::paraDominio);
     }
 
     private static Specification<OrdemServicoEntity> porOrdemDeAtendimento(Collection<StatusOrdemServico> status) {
@@ -107,10 +106,8 @@ public class OrdemServicoPersistenceAdapter implements OrdemServicoRepository {
     }
 
     @Override
-    public List<OrdemServico> findExecutadas() {
-        return jpa.findByExecucaoIniciadaEmIsNotNullAndFinalizadaEmIsNotNull().stream()
-                .map(OrdemServicoPersistenceAdapter::paraDominio)
-                .toList();
+    public boolean existsEmAndamentoComPeca(UUID pecaId) {
+        return jpa.existsByStatusInAndItensPecaPecaId(StatusOrdemServico.emAndamento(), pecaId);
     }
 
     private static OrdemServico paraDominio(OrdemServicoEntity e) {

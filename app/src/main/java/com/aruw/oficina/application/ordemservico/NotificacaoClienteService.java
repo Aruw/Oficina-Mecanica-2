@@ -34,7 +34,7 @@ public class NotificacaoClienteService implements NotificarClienteUseCase {
 
     @Override
     @SomenteLeitura
-    public void notificarStatusAtual(UUID osId) {
+    public void notificarStatus(UUID osId, StatusOrdemServico status) {
         OrdemServico os = ordens.obter(osId);
         Cliente cliente = clientes.obter(os.getClienteId());
         if (!cliente.possuiEmail()) {
@@ -42,11 +42,11 @@ public class NotificacaoClienteService implements NotificarClienteUseCase {
         }
         String placa = veiculos.findById(os.getVeiculoId()).map(Veiculo::getPlaca).map(Object::toString).orElse(null);
         notificador.notificar(new NotificacaoStatus(os.getId(), cliente.getNome(), cliente.getEmail(), placa,
-                os.getStatus(), valorAguardandoAprovacao(os)));
+                status, valorAguardandoAprovacao(os, status)));
     }
 
-    private static BigDecimal valorAguardandoAprovacao(OrdemServico os) {
-        if (os.getStatus() != StatusOrdemServico.AGUARDANDO_APROVACAO) {
+    private static BigDecimal valorAguardandoAprovacao(OrdemServico os, StatusOrdemServico status) {
+        if (status != StatusOrdemServico.AGUARDANDO_APROVACAO) {
             return null;
         }
         return os.getOrcamento().map(Orcamento::valorTotal).orElse(null);

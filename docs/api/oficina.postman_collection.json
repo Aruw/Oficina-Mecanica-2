@@ -1963,7 +1963,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status 409\", () => pm.response.to.have.status(409));"
+                  "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Motivo: orçamento já decidido\", () => pm.expect(pm.response.json().codigo).to.eql('ORCAMENTO_JA_DECIDIDO'));"
                 ]
               }
             },
@@ -2110,7 +2111,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/admin/clientes",
+              "raw": "{{baseUrl}}/api/admin/clientes?pagina=1&tamanho=20",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -2118,6 +2119,16 @@
                 "api",
                 "admin",
                 "clientes"
+              ],
+              "query": [
+                {
+                  "key": "pagina",
+                  "value": "1"
+                },
+                {
+                  "key": "tamanho",
+                  "value": "20"
+                }
               ]
             }
           },
@@ -2341,7 +2352,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/admin/veiculos",
+              "raw": "{{baseUrl}}/api/admin/veiculos?pagina=1&tamanho=20",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -2349,6 +2360,16 @@
                 "api",
                 "admin",
                 "veiculos"
+              ],
+              "query": [
+                {
+                  "key": "pagina",
+                  "value": "1"
+                },
+                {
+                  "key": "tamanho",
+                  "value": "20"
+                }
               ]
             }
           },
@@ -2590,7 +2611,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/admin/servicos",
+              "raw": "{{baseUrl}}/api/admin/servicos?pagina=1&tamanho=20",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -2598,6 +2619,16 @@
                 "api",
                 "admin",
                 "servicos"
+              ],
+              "query": [
+                {
+                  "key": "pagina",
+                  "value": "1"
+                },
+                {
+                  "key": "tamanho",
+                  "value": "20"
+                }
               ]
             }
           },
@@ -2773,7 +2804,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/admin/pecas",
+              "raw": "{{baseUrl}}/api/admin/pecas?pagina=1&tamanho=20",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -2781,6 +2812,16 @@
                 "api",
                 "admin",
                 "pecas"
+              ],
+              "query": [
+                {
+                  "key": "pagina",
+                  "value": "1"
+                },
+                {
+                  "key": "tamanho",
+                  "value": "20"
+                }
               ]
             }
           },

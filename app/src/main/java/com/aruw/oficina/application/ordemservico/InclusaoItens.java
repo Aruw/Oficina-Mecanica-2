@@ -32,7 +32,7 @@ public class InclusaoItens {
 
     public void incluirPeca(OrdemServico os, UUID pecaId, int quantidade) {
         Peca peca = pecas.obter(pecaId);
-        int totalNaOs = os.quantidadeDaPeca(pecaId) + quantidade;
+        long totalNaOs = os.quantidadeDaPeca(pecaId) + quantidade;
         if (!peca.possuiDisponivel(totalNaOs)) {
             throw new EstoqueInsuficienteException(peca.getCodigo(), peca.getQuantidadeEstoque(), totalNaOs);
         }

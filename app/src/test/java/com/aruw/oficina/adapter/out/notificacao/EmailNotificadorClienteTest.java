@@ -26,7 +26,7 @@ class EmailNotificadorClienteTest {
     private final UUID osId = UUID.fromString("0f0e0d0c-0000-4000-8000-000000000001");
 
     @Test
-    void enviaEmailComOrcamentoELinksDeDecisao() {
+    void enviaEmailComOrcamentoEComoResponder() {
         notificador.notificar(new NotificacaoStatus(osId, "Maria", "maria@email.com", "ABC1D23",
                 StatusOrdemServico.AGUARDANDO_APROVACAO, new BigDecimal("380.00")));
 
@@ -38,11 +38,12 @@ class EmailNotificadorClienteTest {
         assertThat(email.getSubject()).isEqualTo("Oficina Mecânica — OS 0f0e0d0c: Aguardando aprovação");
         assertThat(email.getText())
                 .contains("Olá, Maria!", "ABC1D23", "Aguardando aprovação", "380,00")
-                .contains("https://api.oficina/api/public/ordens-servico/" + osId + "/orcamento/aprovacao");
+                .contains("Para aprovar ou recusar, responda a este e-mail")
+                .contains("https://api.oficina/api/public/ordens-servico/" + osId + "/status");
     }
 
     @Test
-    void emailDeStatusSemOrcamentoNaoTrazLinksDeDecisaoEFalhaDeEnvioNaoPropaga() {
+    void emailDeStatusSemOrcamentoNaoPedeDecisaoEFalhaDeEnvioNaoPropaga() {
         doThrow(new MailSendException("SMTP fora")).when(mailSender).send(any(SimpleMailMessage.class));
         NotificacaoStatus emExecucao = new NotificacaoStatus(osId, "João", "joao@email.com", null,
                 StatusOrdemServico.EM_EXECUCAO, null);
@@ -51,7 +52,7 @@ class EmailNotificadorClienteTest {
 
         ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
         verify(mailSender).send(captor.capture());
-        assertThat(captor.getValue().getText()).contains("Em execução").doesNotContain("aprovacao", "veículo");
+        assertThat(captor.getValue().getText()).contains("Em execução").doesNotContain("aprovar", "veículo");
     }
 
     @Test
